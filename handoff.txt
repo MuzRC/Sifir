@@ -29,13 +29,15 @@ Tema UI       : Cyber Sapphire (Modern Glossy, Butang Besar, Kotak Kata Laluan S
 - Aliran Wajib Nama (Aliran A): Kotak "Guna di mana? (Wajib)" di atas skrin penjana. Jika kosong semasa tekan Salin & Simpan, kotak bergegar (shake) & bingkai merah karang (#F43F5E).
 - Enkripsi Vault (AKTIF FASA 2): Envelope Encryption (DEK 256-bit) + AES-256-GCM (IV unik 12-byte setiap simpan/edit) + PBKDF2-HMAC-SHA256 (210,000 pusingan, salt 16-byte) dari Master PIN/Password. Seluruh JSON rekod dienkripsi dalam SQLite (sifir_vault.db).
 - Biometrik Dwi-Mod (AKTIF FASA 2): Cap Jari (Thumbprint) & Imbasan Muka (Face Detection) dengan Mod Kebal (Class 3 Strong + CryptoObject Android Keystore) dan Mod Pantas (Class 3 + Class 2 Face 2D + Android Keystore).
-- Perlindungan Brute-Force & Skrin: Sekatan masa berperingkat (5+ salah: 30s -> 60s -> 120s -> 300s), FLAG_SECURE aktif secara lalai, ClipDescription.EXTRA_IS_SENSITIVE (Android 13+).
-- Pemasa Clipboard, Auto-Lock, Kod QR Offline & Backup .vault (Fasa 3): Auto-Padam Clipboard + notifikasi kiraan undur, Auto-Lock ProcessLifecycleOwner + ACTION_SCREEN_OFF, Kod QR Offline dalam RAM (ZXing Core + FLAG_SECURE dialog), Eksport/Import fail .vault berenkripsi AES-256-GCM.
+- Auto-Padam Clipboard (AKTIF FASA 3): EXTRA_IS_SENSITIVE (Android 13+), OnPrimaryClipChangedListener (batal jika salin teks lain), notifikasi kiraan undur + butang "Padam Sekarang" (ClipboardClearReceiver), fallback padam bila app dibuka semula. Pilihan: 30s / 60s / Matikan.
+- Pemasa Auto-Lock (AKTIF FASA 3): ProcessLifecycleOwner (ON_STOP/ON_START) + SystemClock.elapsedRealtime() + ACTION_SCREEN_OFF receiver. Pilihan: Serta-merta / 1 Minit / 3 Minit.
+- Kod QR Offline dalam RAM (AKTIF FASA 3): ZXing Core lokal dalam memori RAM (Bitmap dimusnahkan onDispose, tiada fail imej disimpan), FLAG_SECURE dipasang pada Window Dialog QR, latar putih bersih + corak hitam, auto-tutup 45 saat.
+- Backup Vault Berenkripsi .vault (AKTIF FASA 3): Eksport/Import melalui SAF (CreateDocument/OpenDocument) dalam format JSON berenkripsi AES-256-GCM + PBKDF2 (salt & IV baru), menyokong mod Gabung (Merge) atau Ganti Semua (Replace).
 - In-App Updater (Fasa 4 - Peraturan 8): Butang manual Semak Kemaskini, Foreground Service muat turun berterusan walaupun skrin padam, auto-install satu-kali tanpa freeze, merujuk version.json dari GitHub Actions.
-- CI/CD GitHub Actions: .github/workflows/build-apk.yml sudah disahkan HIJAU pada Build 1.
+- CI/CD GitHub Actions: .github/workflows/build-apk.yml (Build 1 & Build 2 HIJAU).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 2)
+2. STRUKTUR DIREKTORI SEMASA (FASA 3)
 ------------------------------------------------------------
 Sifir/
 ├── .github/
@@ -56,6 +58,7 @@ Sifir/
         │   ├── crypto/
         │   │   ├── BiometricAuthHelper.kt
         │   │   ├── PasswordGenerator.kt
+        │   │   ├── VaultBackupManager.kt
         │   │   └── VaultCrypto.kt
         │   ├── data/
         │   │   ├── VaultDatabaseHelper.kt
@@ -65,9 +68,14 @@ Sifir/
         │   │   └── AppStrings.kt
         │   ├── model/
         │   │   └── SifirModels.kt
+        │   ├── security/
+        │   │   ├── AutoLockManager.kt
+        │   │   ├── ClipboardClearReceiver.kt
+        │   │   └── ClipboardSecurityManager.kt
         │   └── ui/
         │       ├── components/
-        │       │   └── GlossyComponents.kt
+        │       │   ├── GlossyComponents.kt
+        │       │   └── QrCodeDialog.kt
         │       ├── screens/
         │       │   ├── GeneratorScreen.kt
         │       │   ├── LockScreen.kt
@@ -94,28 +102,29 @@ Sifir/
 ------------------------------------------------------------
 [SUDAH DILAKSANAKAN]
 - FASA 1 (BUILD HIJAU): Rangka projek Android (Kotlin 2.0.21 + Jetpack Compose + Material 3, Gradle 8.9, JDK 21), workflow GitHub Actions build-apk.yml rasmi Sifir, ikon vektor Cyber Sapphire, tema Cyber Sapphire & komponen butang Modern Glossy besar, enjin CSPRNG PasswordGenerator (Rawak/Frasa/PIN + entropi), aliran wajib nama dengan animasi gegar (shake), 3 tab Floating Glass NavBar (Jana, Vault, Tetapan), dwi-bahasa BM/EN, FLAG_SECURE, dan clipboard EXTRA_IS_SENSITIVE.
-- FASA 2: Enjin Kriptografi Envelope AES-256-GCM (VaultCrypto.kt), pangkalan data SQLite berenkripsi kekal (VaultDatabaseHelper.kt), pengurusan sesi RAM & perlindungan brute-force (VaultSessionManager.kt, VaultPreferences.kt), Biometrik Dwi-Mod Cap Jari & Muka (BiometricAuthHelper.kt — Mod Kebal Class 3 + Mod Pantas Face 2D), Skrin Kunci & Setup Master PIN (LockScreen.kt), butang Tambah Manual (+) & Edit & dialog pengesahan Padam serta lencana >1 tahun dalam VaultScreen.kt, dan kawalan Biometrik, Tukar Master PIN, Kunci Sekarang & Padam Semua dalam SettingsScreen.kt.
+- FASA 2 (BUILD HIJAU): Enjin Kriptografi Envelope AES-256-GCM (VaultCrypto.kt), pangkalan data SQLite berenkripsi kekal (VaultDatabaseHelper.kt), pengurusan sesi RAM & perlindungan brute-force (VaultSessionManager.kt, VaultPreferences.kt), Biometrik Dwi-Mod Cap Jari & Muka (BiometricAuthHelper.kt), Skrin Kunci & Setup Master PIN (LockScreen.kt), Tambah Manual (+) & Edit & Padam Vault, serta kawalan Tetapan keselamatan.
+- FASA 3: Pemasa Auto-Padam Clipboard dengan notifikasi kiraan undur & butang Padam Sekarang (ClipboardSecurityManager.kt, ClipboardClearReceiver.kt), Pemasa Auto-Lock menggunakan ProcessLifecycleOwner + elapsedRealtime + ACTION_SCREEN_OFF (AutoLockManager.kt), Kod QR Offline dalam RAM sahaja dengan FLAG_SECURE dialog & auto-tutup 45s (QrCodeDialog.kt), dan Eksport/Import fail sandaran .vault berenkripsi AES-256-GCM dengan pilihan Gabung/Ganti Semua (VaultBackupManager.kt).
 
 [SEDANG DILAKSANAKAN]
-- Ujian binaan (compile) Fasa 2 di GitHub Actions & ujian lapangan kunci Master PIN, Cap Jari, dan Imbasan Muka pada peranti.
+- Ujian binaan (compile) Fasa 3 di GitHub Actions & ujian lapangan Auto-Padam Clipboard, Auto-Lock, Kod QR Offline, dan Eksport/Import .vault.
 
 [DALAM PERANCANGAN]
-- FASA 3: Pemasa Auto-Padam Clipboard dengan notifikasi kiraan undur, Pemasa Auto-Lock (ProcessLifecycleOwner + elapsedRealtime + ACTION_SCREEN_OFF), Kod QR Offline dalam RAM (ZXing Core + FLAG_SECURE pada dialog + auto-tutup), dan Eksport/Import fail sandaran .vault berenkripsi AES-256-GCM.
 - FASA 4: Sistem In-App Updater manual (Semak Kemaskini, ApkDownloadService Foreground Service walaupun skrin padam, ApkInstaller auto-install satu-kali anti-freeze, FileProvider) selaras dengan Peraturan 8 & version.json.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 2)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 3)
 ------------------------------------------------------------
 [DITAMBAH]
-- app/src/main/java/com/muzrc/sifir/crypto/VaultCrypto.kt
-- app/src/main/java/com/muzrc/sifir/crypto/BiometricAuthHelper.kt
-- app/src/main/java/com/muzrc/sifir/data/VaultPreferences.kt
-- app/src/main/java/com/muzrc/sifir/data/VaultDatabaseHelper.kt
-- app/src/main/java/com/muzrc/sifir/data/VaultSessionManager.kt
-- app/src/main/java/com/muzrc/sifir/ui/screens/LockScreen.kt
+- app/src/main/java/com/muzrc/sifir/security/ClipboardClearReceiver.kt
+- app/src/main/java/com/muzrc/sifir/security/ClipboardSecurityManager.kt
+- app/src/main/java/com/muzrc/sifir/security/AutoLockManager.kt
+- app/src/main/java/com/muzrc/sifir/crypto/VaultBackupManager.kt
+- app/src/main/java/com/muzrc/sifir/ui/components/QrCodeDialog.kt
 
 [DIUBAH]
-- app/build.gradle.kts
+- app/src/main/AndroidManifest.xml
+- app/src/main/java/com/muzrc/sifir/data/VaultPreferences.kt
+- app/src/main/java/com/muzrc/sifir/data/VaultSessionManager.kt
 - app/src/main/java/com/muzrc/sifir/i18n/AppStrings.kt
 - app/src/main/java/com/muzrc/sifir/ui/screens/VaultScreen.kt
 - app/src/main/java/com/muzrc/sifir/ui/screens/SettingsScreen.kt

@@ -12,8 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -59,12 +61,19 @@ fun SettingsScreen(
     biometricFastMode: Boolean,
     onBiometricToggle: (Boolean) -> Unit,
     onBiometricModeSelect: (Boolean) -> Unit,
+    autoLockSeconds: Int,
+    onAutoLockChange: (Int) -> Unit,
+    clipboardClearSeconds: Int,
+    onClipboardClearChange: (Int) -> Unit,
+    onRequestExportVault: (String) -> Unit,
+    onRequestImportVault: () -> Unit,
     onChangeMasterPin: (String, String) -> Boolean,
     onLockNow: () -> Unit,
     onWipeAllData: () -> Unit
 ) {
     var showChangePinDialog by remember { mutableStateOf(false) }
     var showWipeDialog by remember { mutableStateOf(false) }
+    var showExportDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -150,6 +159,74 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            // Pemasa Auto-Lock
+            Text(
+                text = strings.settingsAutoLockTitle,
+                color = TextSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlossyToggleButton(
+                    label = strings.autoLockImmediate,
+                    checked = autoLockSeconds == 0,
+                    onToggle = { onAutoLockChange(0) },
+                    modifier = Modifier.weight(1f)
+                )
+                GlossyToggleButton(
+                    label = strings.autoLock1Min,
+                    checked = autoLockSeconds == 60,
+                    onToggle = { onAutoLockChange(60) },
+                    modifier = Modifier.weight(1f)
+                )
+                GlossyToggleButton(
+                    label = strings.autoLock3Min,
+                    checked = autoLockSeconds == 180,
+                    onToggle = { onAutoLockChange(180) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Pemasa Auto-Padam Clipboard
+            Text(
+                text = strings.settingsClipTimerTitle,
+                color = TextSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                GlossyToggleButton(
+                    label = strings.clipTimer30s,
+                    checked = clipboardClearSeconds == 30,
+                    onToggle = { onClipboardClearChange(30) },
+                    modifier = Modifier.weight(1f)
+                )
+                GlossyToggleButton(
+                    label = strings.clipTimer60s,
+                    checked = clipboardClearSeconds == 60,
+                    onToggle = { onClipboardClearChange(60) },
+                    modifier = Modifier.weight(1f)
+                )
+                GlossyToggleButton(
+                    label = strings.clipTimerOff,
+                    checked = clipboardClearSeconds == 0,
+                    onToggle = { onClipboardClearChange(0) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -194,6 +271,40 @@ fun SettingsScreen(
                     text = strings.settingsLockNowBtn,
                     icon = Icons.Rounded.Lock,
                     onClick = onLockNow,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // Sandaran Vault Berenkripsi (.vault)
+        FrostedGlassCard {
+            Text(
+                text = strings.settingsBackupTitle,
+                color = SapphireCyan,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = strings.settingsBackupDesc,
+                color = TextSecondary,
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GlossyPrimaryButton(
+                    text = strings.btnExportVault,
+                    icon = Icons.Rounded.Upload,
+                    onClick = { showExportDialog = true },
+                    modifier = Modifier.weight(1f)
+                )
+                GlossySecondaryButton(
+                    text = strings.btnImportVault,
+                    icon = Icons.Rounded.Download,
+                    onClick = onRequestImportVault,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -273,6 +384,62 @@ fun SettingsScreen(
                 fontSize = 12.sp
             )
         }
+    }
+
+    // Dialog Kata Laluan Eksport .vault
+    if (showExportDialog) {
+        var backupPass by remember { mutableStateOf("") }
+        var confirmPass by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showExportDialog = false },
+            containerColor = SapphireSurface,
+            title = { Text(strings.exportDialogTitle, color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(strings.exportDialogDesc, color = TextSecondary, fontSize = 13.sp)
+                    OutlinedTextField(
+                        value = backupPass,
+                        onValueChange = { backupPass = it; error = null },
+                        label = { Text(strings.exportPasswordLabel, fontSize = 12.sp) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = confirmPass,
+                        onValueChange = { confirmPass = it; error = null },
+                        label = { Text(strings.confirmMasterPinLabel, fontSize = 12.sp) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (error != null) {
+                        Text(text = error ?: "", color = SapphireDanger, fontSize = 13.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        backupPass.length < 6 -> error = strings.errMinLength
+                        backupPass != confirmPass -> error = strings.errMismatch
+                        else -> {
+                            showExportDialog = false
+                            onRequestExportVault(backupPass)
+                        }
+                    }
+                }) {
+                    Text(strings.btnExportVault, color = SapphireCyan, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportDialog = false }) {
+                    Text(strings.btnCancel, color = TextSecondary)
+                }
+            }
+        )
     }
 
     if (showChangePinDialog) {

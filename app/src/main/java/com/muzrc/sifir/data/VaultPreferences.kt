@@ -29,6 +29,16 @@ class VaultPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_BIO_FAST_MODE, false)
         set(value) = prefs.edit().putBoolean(KEY_BIO_FAST_MODE, value).apply()
 
+    // 0 = Serta-merta, 60 = 1 minit, 180 = 3 minit
+    var autoLockSeconds: Int
+        get() = prefs.getInt(KEY_AUTO_LOCK_SECONDS, 60)
+        set(value) = prefs.edit().putInt(KEY_AUTO_LOCK_SECONDS, value).apply()
+
+    // 30 = 30 saat, 60 = 60 saat, 0 = Matikan
+    var clipboardClearSeconds: Int
+        get() = prefs.getInt(KEY_CLIPBOARD_CLEAR_SECONDS, 30)
+        set(value) = prefs.edit().putInt(KEY_CLIPBOARD_CLEAR_SECONDS, value).apply()
+
     var failedAttempts: Int
         get() = prefs.getInt(KEY_FAILED_ATTEMPTS, 0)
         set(value) = prefs.edit().putInt(KEY_FAILED_ATTEMPTS, value).apply()
@@ -83,9 +93,13 @@ class VaultPreferences(context: Context) {
     fun clearAllVaultSecurity() {
         val lang = language
         val secure = flagSecureEnabled
+        val autoLock = autoLockSeconds
+        val clipSec = clipboardClearSeconds
         prefs.edit().clear().apply()
         language = lang
         flagSecureEnabled = secure
+        autoLockSeconds = autoLock
+        clipboardClearSeconds = clipSec
     }
 
     private fun encode(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -99,6 +113,8 @@ class VaultPreferences(context: Context) {
         private const val KEY_FLAG_SECURE = "flag_secure"
         private const val KEY_BIO_ENABLED = "bio_enabled"
         private const val KEY_BIO_FAST_MODE = "bio_fast_mode"
+        private const val KEY_AUTO_LOCK_SECONDS = "auto_lock_seconds"
+        private const val KEY_CLIPBOARD_CLEAR_SECONDS = "clipboard_clear_seconds"
         private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
         private const val KEY_LOCKOUT_UNTIL = "lockout_until"
         private const val KEY_MASTER_SALT = "master_salt"

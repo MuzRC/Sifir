@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -60,6 +61,7 @@ import com.muzrc.sifir.model.VaultItem
 import com.muzrc.sifir.ui.components.FrostedGlassCard
 import com.muzrc.sifir.ui.components.GlossyPrimaryButton
 import com.muzrc.sifir.ui.components.GlossySecondaryButton
+import com.muzrc.sifir.ui.components.OfflineQrCodeDialog
 import com.muzrc.sifir.ui.theme.SapphireBg
 import com.muzrc.sifir.ui.theme.SapphireBorder
 import com.muzrc.sifir.ui.theme.SapphireCyan
@@ -82,6 +84,7 @@ private const val ONE_YEAR_MILLIS = 365L * 24L * 60L * 60L * 1000L
 fun VaultScreen(
     strings: SifirStrings,
     items: List<VaultItem>,
+    flagSecureEnabled: Boolean,
     onCopyPassword: (String) -> Unit,
     onUpsertItem: (VaultItem) -> Unit,
     onDeleteItem: (String) -> Unit
@@ -89,6 +92,7 @@ fun VaultScreen(
     var searchQuery by remember { mutableStateOf("") }
     var filterCategory by remember { mutableStateOf<VaultCategory?>(null) }
     var selectedItem by remember { mutableStateOf<VaultItem?>(null) }
+    var qrItem by remember { mutableStateOf<VaultItem?>(null) }
     var pendingDeleteId by remember { mutableStateOf<String?>(null) }
     var editorItem by remember { mutableStateOf<VaultItem?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -335,6 +339,17 @@ fun VaultScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                GlossySecondaryButton(
+                    text = strings.btnQr,
+                    icon = Icons.Rounded.QrCode2,
+                    onClick = {
+                        qrItem = item
+                        selectedItem = null
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -362,6 +377,17 @@ fun VaultScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    // Dialog Kod QR Offline (RAM Sahaja + FLAG_SECURE + Auto-Tutup 45s)
+    qrItem?.let { item ->
+        OfflineQrCodeDialog(
+            title = item.title,
+            secretText = item.password,
+            flagSecureEnabled = flagSecureEnabled,
+            strings = strings,
+            onDismiss = { qrItem = null }
+        )
     }
 
     // Dialog Pengesahan Padam

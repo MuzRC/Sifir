@@ -1,20 +1,21 @@
 package com.muzrc.sifir
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
-import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PersistableBundle
 import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,12 +30,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,16 +54,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.muzrc.sifir.crypto.BiometricAuthHelper
+import com.muzrc.sifir.crypto.VaultBackupManager
 import com.muzrc.sifir.crypto.VaultCrypto
 import com.muzrc.sifir.data.UnlockResult
 import com.muzrc.sifir.data.VaultSessionManager
 import com.muzrc.sifir.i18n.SifirStrings
 import com.muzrc.sifir.i18n.getStrings
 import com.muzrc.sifir.model.VaultItem
+import com.muzrc.sifir.security.AutoLockManager
+import com.muzrc.sifir.security.ClipboardSecurityManager
+import com.muzrc.sifir.ui.components.GlossyToggleButton
 import com.muzrc.sifir.ui.screens.GeneratorScreen
 import com.muzrc.sifir.ui.screens.LockScreen
 import com.muzrc.sifir.ui.screens.SettingsScreen
@@ -65,12 +77,17 @@ import com.muzrc.sifir.ui.screens.VaultScreen
 import com.muzrc.sifir.ui.theme.SapphireBg
 import com.muzrc.sifir.ui.theme.SapphireBorder
 import com.muzrc.sifir.ui.theme.SapphireCyan
+import com.muzrc.sifir.ui.theme.SapphireDanger
 import com.muzrc.sifir.ui.theme.SapphireDeep
 import com.muzrc.sifir.ui.theme.SapphireElectric
+import com.muzrc.sifir.ui.theme.SapphireSurface
 import com.muzrc.sifir.ui.theme.SifirTheme
 import com.muzrc.sifir.ui.theme.TextPrimary
 import com.muzrc.sifir.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : FragmentActivity() {
 
@@ -90,8 +107,7 @@ class MainActivity : FragmentActivity() {
                     onFlagSecureChanged = { enabled ->
                         sessionManager.prefs.flagSecureEnabled = enabled
                         applyFlagSecure(enabled)
-                    },
-                    onCopySensitive = { text -> copySensitiveToClipboard(text) }
+                    }
                 )
             }
         }
@@ -107,36 +123,30 @@ class MainActivity : FragmentActivity() {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
-
-    private fun copySensitiveToClipboard(secret: String) {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newPlainText("Sifir", secret)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            clip.description.extras = PersistableBundle().apply {
-                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-            }
-        }
-        clipboard.setPrimaryClip(clip)
-    }
 }
 
 @Composable
 private fun SifirAppRoot(
     activity: FragmentActivity,
     sessionManager: VaultSessionManager,
-    onFlagSecureChanged: (Boolean) -> Unit,
-    onCopySensitive: (String) -> Unit
+    onFlagSecureChanged: (Boolean) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var language by remember { mutableStateOf(sessionManager.prefs.language) }
     var flagSecureEnabled by remember { mutableStateOf(sessionManager.prefs.flagSecureEnabled) }
     var biometricEnabled by remember { mutableStateOf(sessionManager.prefs.biometricEnabled) }
     var biometricFastMode by remember { mutableStateOf(sessionManager.prefs.biometricFastMode) }
+    var autoLockSeconds by remember { mutableIntStateOf(sessionManager.prefs.autoLockSeconds) }
+    var clipboardClearSeconds by remember { mutableIntStateOf(sessionManager.prefs.clipboardClearSeconds) }
 
     var isSetupComplete by remember { mutableStateOf(sessionManager.isSetupComplete) }
     var isUnlocked by remember { mutableStateOf(sessionManager.isUnlocked) }
     var vaultItems by remember { mutableStateOf<List<VaultItem>>(sessionManager.getItems()) }
     var lockExternalError by remember { mutableStateOf<String?>(null) }
+
+    // State untuk Eksport & Import .vault
+    var pendingExportPassword by remember { mutableStateOf<String?>(null) }
+    var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
 
     val strings = remember(language) { getStrings(language) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -144,6 +154,93 @@ private fun SifirAppRoot(
 
     fun showToast(msg: String) {
         scope.launch { snackbarHostState.showSnackbar(msg) }
+    }
+
+    // Mohon izin notifikasi (Android 13+) untuk kiraan undur auto-padam clipboard
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    LaunchedEffect(isUnlocked) {
+        if (isUnlocked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                activity,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    // Pemantau Auto-Lock (ProcessLifecycleOwner + elapsedRealtime + ACTION_SCREEN_OFF)
+    DisposableEffect(Unit) {
+        val manager = AutoLockManager(
+            context = activity.applicationContext,
+            getTimeoutSeconds = { sessionManager.prefs.autoLockSeconds },
+            isUnlocked = { sessionManager.isUnlocked },
+            onLockRequired = {
+                activity.runOnUiThread {
+                    sessionManager.lock()
+                    vaultItems = emptyList()
+                    isUnlocked = false
+                }
+            },
+            onAppForegrounded = {
+                ClipboardSecurityManager.onAppResumed(activity.applicationContext)
+            }
+        )
+        manager.start()
+        onDispose { manager.stop() }
+    }
+
+    // Pelancar SAF Eksport Fail .vault
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val secret = pendingExportPassword
+        pendingExportPassword = null
+        if (uri != null && secret != null) {
+            try {
+                val encryptedBytes = VaultBackupManager.exportToEncryptedVault(
+                    items = sessionManager.getItems(),
+                    backupSecret = secret
+                )
+                activity.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(encryptedBytes)
+                }
+                showToast(strings.exportSuccessMsg)
+            } catch (_: Exception) {
+                showToast(strings.exportFailedMsg)
+            }
+        }
+    }
+
+    // Pelancar SAF Import Fail .vault
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            pendingImportUri = uri
+        }
+    }
+
+    fun copySecretWithTimer(secret: String, baseMessage: String) {
+        val clearSec = sessionManager.prefs.clipboardClearSeconds
+        ClipboardSecurityManager.copySecret(
+            context = activity,
+            secret = secret,
+            clearAfterSeconds = clearSec,
+            notifTitle = strings.clipNotifTitle,
+            notifBodyTemplate = strings.clipNotifBodyTemplate,
+            clearNowLabel = strings.clipClearNowBtn
+        )
+        val fullMsg = if (clearSec > 0) {
+            "$baseMessage ${strings.copiedWithTimerSuffix.replace("%d", clearSec.toString())}"
+        } else {
+            baseMessage
+        }
+        showToast(fullMsg)
     }
 
     fun triggerUnlockBiometric(currentStrings: SifirStrings) {
@@ -213,7 +310,6 @@ private fun SifirAppRoot(
             )
         } else {
             if (!BiometricAuthHelper.canUseStrong(activity)) {
-                // Jika peranti hanya ada Face 2D (tiada Class 3), cadangkan Mod Pantas
                 if (BiometricAuthHelper.canUseFast(activity)) {
                     enrollBiometric(fastMode = true)
                 } else {
@@ -340,18 +436,17 @@ private fun SifirAppRoot(
                 0 -> GeneratorScreen(
                     strings = strings,
                     onCopyAndSave = { item ->
-                        onCopySensitive(item.password)
                         vaultItems = sessionManager.upsertItem(item)
-                        showToast(strings.copiedAndSavedMsg)
+                        copySecretWithTimer(item.password, strings.copiedAndSavedMsg)
                     }
                 )
 
                 1 -> VaultScreen(
                     strings = strings,
                     items = vaultItems,
+                    flagSecureEnabled = flagSecureEnabled,
                     onCopyPassword = { secret ->
-                        onCopySensitive(secret)
-                        showToast(strings.copiedOnlyMsg)
+                        copySecretWithTimer(secret, strings.copiedOnlyMsg)
                     },
                     onUpsertItem = { item ->
                         vaultItems = sessionManager.upsertItem(item)
@@ -391,6 +486,24 @@ private fun SifirAppRoot(
                             enrollBiometric(fastMode = fast)
                         }
                     },
+                    autoLockSeconds = autoLockSeconds,
+                    onAutoLockChange = { sec ->
+                        autoLockSeconds = sec
+                        sessionManager.prefs.autoLockSeconds = sec
+                    },
+                    clipboardClearSeconds = clipboardClearSeconds,
+                    onClipboardClearChange = { sec ->
+                        clipboardClearSeconds = sec
+                        sessionManager.prefs.clipboardClearSeconds = sec
+                    },
+                    onRequestExportVault = { backupPassword ->
+                        pendingExportPassword = backupPassword
+                        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                        exportLauncher.launch("Sifir_Vault_$stamp.vault")
+                    },
+                    onRequestImportVault = {
+                        importLauncher.launch(arrayOf("*/*"))
+                    },
                     onChangeMasterPin = { current, newPin ->
                         val ok = sessionManager.changeMasterSecret(current, newPin)
                         if (ok) showToast(strings.masterChangedMsg)
@@ -402,6 +515,7 @@ private fun SifirAppRoot(
                         isUnlocked = false
                     },
                     onWipeAllData = {
+                        ClipboardSecurityManager.clearNow(activity)
                         sessionManager.wipeAllData()
                         vaultItems = emptyList()
                         biometricEnabled = false
@@ -412,6 +526,72 @@ private fun SifirAppRoot(
                 )
             }
         }
+    }
+
+    // Dialog Import Fail .vault (Masukkan Kata Laluan + Pilih Gabung atau Ganti Semua)
+    pendingImportUri?.let { uri ->
+        var importPassword by remember { mutableStateOf("") }
+        var replaceAll by remember { mutableStateOf(false) }
+        var importError by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { pendingImportUri = null },
+            containerColor = SapphireSurface,
+            title = { Text(strings.importDialogTitle, color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(strings.importDialogDesc, color = TextSecondary, fontSize = 13.sp)
+                    OutlinedTextField(
+                        value = importPassword,
+                        onValueChange = { importPassword = it; importError = null },
+                        label = { Text(strings.importPasswordLabel, fontSize = 12.sp) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    GlossyToggleButton(
+                        label = strings.importModeMerge,
+                        checked = !replaceAll,
+                        onToggle = { replaceAll = false },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    GlossyToggleButton(
+                        label = strings.importModeReplace,
+                        checked = replaceAll,
+                        onToggle = { replaceAll = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (importError != null) {
+                        Text(text = importError ?: "", color = SapphireDanger, fontSize = 13.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (importPassword.isEmpty()) {
+                        importError = strings.errMinLength
+                        return@TextButton
+                    }
+                    try {
+                        val rawBytes = activity.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw IllegalStateException("Empty file")
+                        val imported = VaultBackupManager.importFromEncryptedVault(rawBytes, importPassword)
+                        vaultItems = sessionManager.importItems(imported, replaceAll)
+                        pendingImportUri = null
+                        showToast(strings.importSuccessTemplate.replace("%d", imported.size.toString()))
+                    } catch (_: Exception) {
+                        importError = strings.importFailedMsg
+                    }
+                }) {
+                    Text(strings.btnImportVault, color = SapphireCyan, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingImportUri = null }) {
+                    Text(strings.btnCancel, color = TextSecondary)
+                }
+            }
+        )
     }
 }
 

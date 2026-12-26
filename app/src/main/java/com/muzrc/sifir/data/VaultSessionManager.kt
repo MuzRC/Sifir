@@ -174,6 +174,19 @@ class VaultSessionManager(context: Context) {
         return cachedItems.toList()
     }
 
+    fun importItems(imported: List<VaultItem>, replaceAll: Boolean): List<VaultItem> {
+        val dek = activeDek ?: return cachedItems.toList()
+        if (replaceAll) {
+            db.deleteAll()
+            cachedItems.clear()
+        }
+        imported.forEach { item ->
+            db.upsertItem(item, dek)
+        }
+        cachedItems = db.getAllDecrypted(dek).toMutableList()
+        return cachedItems.toList()
+    }
+
     fun deleteItem(id: String): List<VaultItem> {
         if (activeDek == null) return cachedItems.toList()
         db.deleteItem(id)
