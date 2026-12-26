@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Perisai Cyber Sapphire -->
+    <path
+        android:pathData="M54,22 L78,31 V53 C78,68 67,80 54,86 C41,80 30,68 30,53 V31 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="22"
+                android:endX="54"
+                android:endY="86"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#38BDF8" />
+                <item android:offset="0.5" android:color="#0EA5E9" />
+                <item android:offset="1.0" android:color="#1D4ED8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Kilat Kaca Atas -->
+    <path
+        android:pathData="M54,24 L75,32 V43 C65,39 43,39 33,43 V32 Z"
+        android:fillColor="#40FFFFFF" />
+    <!-- Lengkungan Mangga -->
+    <path
+        android:pathData="M45,51 V45 C45,40 49,36 54,36 C59,36 63,40 63,45 V51"
+        android:strokeWidth="4"
+        android:strokeColor="#F8FAFC"
+        android:strokeLineCap="round" />
+    <!-- Badan Mangga Gelap -->
+    <path
+        android:pathData="M41,51 H67 C68.6,51 70,52.4 70,54 V67 C70,68.6 68.6,70 67,70 H41 C39.4,70 38,68.6 38,67 V54 C38,52.4 39.4,51 41,51 Z"
+        android:fillColor="#060B18" />
+    <!-- Lubang Kunci Emas/Amber -->
+    <path
+        android:pathData="M54,56 C56.2,56 58,57.8 58,60 C58,61.5 57.1,62.8 55.8,63.5 L56.6,66.8 H51.4 L52.2,63.5 C50.9,62.8 50,61.5 50,60 C50,57.8 51.8,56 54,56 Z"
+        android:fillColor="#FBBF24" />
+</vector>
