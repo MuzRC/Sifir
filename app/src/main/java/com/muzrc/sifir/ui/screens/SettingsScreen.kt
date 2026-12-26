@@ -9,14 +9,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -29,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,6 +54,9 @@ import com.muzrc.sifir.ui.theme.SapphireSurface
 import com.muzrc.sifir.ui.theme.SapphireWarning
 import com.muzrc.sifir.ui.theme.TextPrimary
 import com.muzrc.sifir.ui.theme.TextSecondary
+import com.muzrc.sifir.updater.DownloadPhase
+import com.muzrc.sifir.updater.DownloadState
+import com.muzrc.sifir.updater.ReleaseInfo
 
 @Composable
 fun SettingsScreen(
@@ -69,7 +77,16 @@ fun SettingsScreen(
     onRequestImportVault: () -> Unit,
     onChangeMasterPin: (String, String) -> Boolean,
     onLockNow: () -> Unit,
-    onWipeAllData: () -> Unit
+    onWipeAllData: () -> Unit,
+    // In-App Updater (Peraturan 8)
+    isCheckingUpdate: Boolean,
+    availableRelease: ReleaseInfo?,
+    updateStatusMessage: String?,
+    downloadState: DownloadState,
+    savedApkName: String?,
+    onCheckUpdate: () -> Unit,
+    onDownloadUpdate: (ReleaseInfo) -> Unit,
+    onInstallSavedApk: () -> Unit
 ) {
     var showChangePinDialog by remember { mutableStateOf(false) }
     var showWipeDialog by remember { mutableStateOf(false) }
@@ -82,7 +99,114 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Keselamatan & Biometrik Dwi-Mod
+        // 1. Kad Kemas Kini Aplikasi Manual (Kedudukan Utama - Peraturan 8)
+        FrostedGlassCard {
+            Text(
+                text = strings.updaterCardTitle,
+                color = SapphireCyan,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "${strings.updaterCurrentVersionPrefix} v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                color = TextSecondary,
+                fontSize = 13.sp
+            )
+
+            if (!updateStatusMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = updateStatusMessage,
+                    color = if (availableRelease != null) SapphireSuccess else TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            if (availableRelease != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "${strings.updaterAvailablePrefix} v${availableRelease.latestVersion}",
+                    color = SapphireCyan,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (availableRelease.releaseNotes.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = availableRelease.releaseNotes,
+                        color = TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+
+            if (downloadState.phase == DownloadPhase.DOWNLOADING) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "${strings.updaterDownloadingPrefix} v${downloadState.targetVersion}... ${downloadState.progressPercent}%",
+                    color = SapphireCyan,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { (downloadState.progressPercent / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = SapphireElectric,
+                    trackColor = Color(0xFF1E293B)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.updaterScreenOffNote,
+                    color = TextSecondary,
+                    fontSize = 12.sp
+                )
+            } else if (downloadState.phase == DownloadPhase.FAILED && !downloadState.errorMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = downloadState.errorMessage,
+                    color = SapphireDanger,
+                    fontSize = 13.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            GlossyPrimaryButton(
+                text = if (isCheckingUpdate) strings.updaterChecking else strings.updaterCheckBtn,
+                icon = Icons.Rounded.Refresh,
+                onClick = { if (!isCheckingUpdate) onCheckUpdate() },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (availableRelease != null && downloadState.phase != DownloadPhase.DOWNLOADING) {
+                Spacer(modifier = Modifier.height(10.dp))
+                GlossyPrimaryButton(
+                    text = "${strings.updaterDownloadBtn} v${availableRelease.latestVersion}",
+                    icon = Icons.Rounded.Download,
+                    onClick = { onDownloadUpdate(availableRelease) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (savedApkName != null && downloadState.phase != DownloadPhase.DOWNLOADING) {
+                Spacer(modifier = Modifier.height(10.dp))
+                GlossySecondaryButton(
+                    text = "${strings.updaterInstallSavedBtn} ($savedApkName)",
+                    icon = Icons.Rounded.SystemUpdate,
+                    onClick = onInstallSavedApk,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        // 2. Keselamatan & Biometrik Dwi-Mod
         FrostedGlassCard {
             Text(
                 text = strings.settingsSecurityTitle,
@@ -276,7 +400,7 @@ fun SettingsScreen(
             }
         }
 
-        // Sandaran Vault Berenkripsi (.vault)
+        // 3. Sandaran Vault Berenkripsi (.vault)
         FrostedGlassCard {
             Text(
                 text = strings.settingsBackupTitle,
@@ -310,7 +434,7 @@ fun SettingsScreen(
             }
         }
 
-        // Bahasa
+        // 4. Bahasa
         FrostedGlassCard {
             Text(
                 text = strings.settingsLanguage,
@@ -338,7 +462,7 @@ fun SettingsScreen(
             }
         }
 
-        // Zon Kecemasan
+        // 5. Zon Kecemasan
         FrostedGlassCard {
             Text(
                 text = strings.settingsDangerZone,
@@ -356,7 +480,7 @@ fun SettingsScreen(
             )
         }
 
-        // Status Privasi & Versi
+        // 6. Status Privasi & Tentang
         FrostedGlassCard {
             Text(
                 text = strings.settingsRoadmapTitle,
@@ -386,7 +510,6 @@ fun SettingsScreen(
         }
     }
 
-    // Dialog Kata Laluan Eksport .vault
     if (showExportDialog) {
         var backupPass by remember { mutableStateOf("") }
         var confirmPass by remember { mutableStateOf("") }

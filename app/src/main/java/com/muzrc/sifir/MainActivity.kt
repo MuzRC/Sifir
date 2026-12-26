@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +85,13 @@ import com.muzrc.sifir.ui.theme.SapphireSurface
 import com.muzrc.sifir.ui.theme.SifirTheme
 import com.muzrc.sifir.ui.theme.TextPrimary
 import com.muzrc.sifir.ui.theme.TextSecondary
+import com.muzrc.sifir.updater.ApkDownloadService
+import com.muzrc.sifir.updater.ApkInstaller
+import com.muzrc.sifir.updater.DownloadPhase
+import com.muzrc.sifir.updater.InstallLaunchStatus
+import com.muzrc.sifir.updater.ReleaseInfo
+import com.muzrc.sifir.updater.UpdateCheckResult
+import com.muzrc.sifir.updater.UpdateManager
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -144,9 +152,16 @@ private fun SifirAppRoot(
     var vaultItems by remember { mutableStateOf<List<VaultItem>>(sessionManager.getItems()) }
     var lockExternalError by remember { mutableStateOf<String?>(null) }
 
-    // State untuk Eksport & Import .vault
+    // State Eksport & Import .vault
     var pendingExportPassword by remember { mutableStateOf<String?>(null) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
+
+    // State In-App Updater (Fasa 4)
+    var isCheckingUpdate by remember { mutableStateOf(false) }
+    var availableRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var updateStatusMessage by remember { mutableStateOf<String?>(null) }
+    var savedApkFile by remember { mutableStateOf(UpdateManager.findLatestSavedApk(activity)) }
+    val downloadState by ApkDownloadService.downloadState.collectAsState()
 
     val strings = remember(language) { getStrings(language) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -156,7 +171,22 @@ private fun SifirAppRoot(
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
 
-    // Mohon izin notifikasi (Android 13+) untuk kiraan undur auto-padam clipboard
+    // Kemaskini senarai APK tersimpan & sahkan auto-install satu kali bila muat turun selesai
+    LaunchedEffect(downloadState.phase, downloadState.savedApkPath) {
+        if (downloadState.phase == DownloadPhase.COMPLETED) {
+            savedApkFile = UpdateManager.findLatestSavedApk(activity)
+            val path = downloadState.savedApkPath
+            if (downloadState.autoInstallPending && !path.isNullOrBlank()) {
+                ApkDownloadService.consumeAutoInstallFlag()
+                val status = ApkInstaller.tryAutoInstallOnce(activity, path)
+                if (status == InstallLaunchStatus.NEED_PERMISSION) {
+                    showToast(strings.updaterNeedInstallPermMsg)
+                }
+            }
+        }
+    }
+
+    // Mohon izin notifikasi (Android 13+) untuk clipboard timer & kemajuan muat turun APK
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
@@ -194,7 +224,6 @@ private fun SifirAppRoot(
         onDispose { manager.stop() }
     }
 
-    // Pelancar SAF Eksport Fail .vault
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -216,7 +245,6 @@ private fun SifirAppRoot(
         }
     }
 
-    // Pelancar SAF Import Fail .vault
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -522,13 +550,51 @@ private fun SifirAppRoot(
                         biometricFastMode = false
                         isSetupComplete = false
                         isUnlocked = false
+                    },
+                    isCheckingUpdate = isCheckingUpdate,
+                    availableRelease = availableRelease,
+                    updateStatusMessage = updateStatusMessage,
+                    downloadState = downloadState,
+                    savedApkName = savedApkFile?.name,
+                    onCheckUpdate = {
+                        isCheckingUpdate = true
+                        updateStatusMessage = null
+                        scope.launch {
+                            when (val result = UpdateManager.checkForUpdate()) {
+                                is UpdateCheckResult.UpdateAvailable -> {
+                                    availableRelease = result.release
+                                    updateStatusMessage = "${strings.updaterAvailablePrefix} v${result.release.latestVersion}"
+                                }
+                                is UpdateCheckResult.UpToDate -> {
+                                    availableRelease = null
+                                    updateStatusMessage = strings.updaterUpToDateMsg
+                                }
+                                is UpdateCheckResult.Error -> {
+                                    updateStatusMessage = "${strings.updaterCheckErrorPrefix} ${result.message}"
+                                }
+                            }
+                            savedApkFile = UpdateManager.findLatestSavedApk(activity)
+                            isCheckingUpdate = false
+                        }
+                    },
+                    onDownloadUpdate = { release ->
+                        ApkDownloadService.startDownload(activity, release)
+                    },
+                    onInstallSavedApk = {
+                        val file = UpdateManager.findLatestSavedApk(activity)
+                        savedApkFile = file
+                        if (file != null) {
+                            val status = ApkInstaller.installApk(activity, file)
+                            if (status == InstallLaunchStatus.NEED_PERMISSION) {
+                                showToast(strings.updaterNeedInstallPermMsg)
+                            }
+                        }
                     }
                 )
             }
         }
     }
 
-    // Dialog Import Fail .vault (Masukkan Kata Laluan + Pilih Gabung atau Ganti Semua)
     pendingImportUri?.let { uri ->
         var importPassword by remember { mutableStateOf("") }
         var replaceAll by remember { mutableStateOf(false) }
