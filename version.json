@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.4",
-  "versionCode": 4,
-  "releaseNotes": "- Keselamatan data anda kini dipertingkatkan dengan sistem perlindungan tahap tinggi yang menggabungkan Nombor PIN Utama dan cap jari atau wajah anda.",
-  "downloadUrl": "https://github.com/MuzRC/Sifir/releases/download/v1.0.4/Sifir-v1.0.4-signed.apk"
+  "latestVersion": "1.0.6",
+  "versionCode": 6,
+  "releaseNotes": "- feat: Fasa 3 auto-padam clipboard, auto-lock, kod QR offline RAM dan backup .vault",
+  "downloadUrl": "https://github.com/MuzRC/Sifir/releases/download/v1.0.6/Sifir-v1.0.6-signed.apk"
 }
