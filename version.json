@@ -1,6 +1,6 @@
 {
-  "latestVersion": "1.0.6",
-  "versionCode": 6,
-  "releaseNotes": "- feat: Fasa 3 auto-padam clipboard, auto-lock, kod QR offline RAM dan backup .vault",
-  "downloadUrl": "https://github.com/MuzRC/Sifir/releases/download/v1.0.6/Sifir-v1.0.6-signed.apk"
+  "latestVersion": "1.0.8",
+  "versionCode": 8,
+  "releaseNotes": "- Menambah fungsi kemas kini terus di dalam aplikasi supaya anda boleh memuat turun versi terkini dengan lebih mudah.\n- Memperbaiki masalah aplikasi terhenti secara tiba-tiba semasa proses muat turun dan pemasangan kemas kini.",
+  "downloadUrl": "https://github.com/MuzRC/Sifir/releases/download/v1.0.8/Sifir-v1.0.8-signed.apk"
 }
