@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -16,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,10 +50,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.muzrc.sifir.i18n.AppLanguage
+import androidx.fragment.app.FragmentActivity
+import com.muzrc.sifir.crypto.BiometricAuthHelper
+import com.muzrc.sifir.crypto.VaultCrypto
+import com.muzrc.sifir.data.UnlockResult
+import com.muzrc.sifir.data.VaultSessionManager
+import com.muzrc.sifir.i18n.SifirStrings
 import com.muzrc.sifir.i18n.getStrings
 import com.muzrc.sifir.model.VaultItem
 import com.muzrc.sifir.ui.screens.GeneratorScreen
+import com.muzrc.sifir.ui.screens.LockScreen
 import com.muzrc.sifir.ui.screens.SettingsScreen
 import com.muzrc.sifir.ui.screens.VaultScreen
 import com.muzrc.sifir.ui.theme.SapphireBg
@@ -69,17 +72,25 @@ import com.muzrc.sifir.ui.theme.TextPrimary
 import com.muzrc.sifir.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+
+    private lateinit var sessionManager: VaultSessionManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        applyFlagSecure(true)
+        sessionManager = VaultSessionManager(applicationContext)
+        applyFlagSecure(sessionManager.prefs.flagSecureEnabled)
 
         setContent {
             SifirTheme {
                 SifirAppRoot(
-                    onFlagSecureChanged = { enabled -> applyFlagSecure(enabled) },
+                    activity = this,
+                    sessionManager = sessionManager,
+                    onFlagSecureChanged = { enabled ->
+                        sessionManager.prefs.flagSecureEnabled = enabled
+                        applyFlagSecure(enabled)
+                    },
                     onCopySensitive = { text -> copySensitiveToClipboard(text) }
                 )
             }
@@ -111,17 +122,163 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun SifirAppRoot(
+    activity: FragmentActivity,
+    sessionManager: VaultSessionManager,
     onFlagSecureChanged: (Boolean) -> Unit,
     onCopySensitive: (String) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    var language by remember { mutableStateOf(AppLanguage.BM) }
-    var flagSecureEnabled by remember { mutableStateOf(true) }
-    val sessionVaultItems = remember { mutableStateListOf<VaultItem>() }
+    var language by remember { mutableStateOf(sessionManager.prefs.language) }
+    var flagSecureEnabled by remember { mutableStateOf(sessionManager.prefs.flagSecureEnabled) }
+    var biometricEnabled by remember { mutableStateOf(sessionManager.prefs.biometricEnabled) }
+    var biometricFastMode by remember { mutableStateOf(sessionManager.prefs.biometricFastMode) }
+
+    var isSetupComplete by remember { mutableStateOf(sessionManager.isSetupComplete) }
+    var isUnlocked by remember { mutableStateOf(sessionManager.isUnlocked) }
+    var vaultItems by remember { mutableStateOf<List<VaultItem>>(sessionManager.getItems()) }
+    var lockExternalError by remember { mutableStateOf<String?>(null) }
 
     val strings = remember(language) { getStrings(language) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    fun showToast(msg: String) {
+        scope.launch { snackbarHostState.showSnackbar(msg) }
+    }
+
+    fun triggerUnlockBiometric(currentStrings: SifirStrings) {
+        lockExternalError = null
+        if (sessionManager.prefs.biometricFastMode && sessionManager.hasFastBioKey()) {
+            BiometricAuthHelper.authenticateFast(
+                activity = activity,
+                title = currentStrings.bioPromptTitle,
+                subtitle = currentStrings.bioPromptSubtitleFast,
+                negativeText = currentStrings.bioUseMasterPin,
+                onSuccess = {
+                    when (sessionManager.unlockWithFastBiometric()) {
+                        UnlockResult.Success -> {
+                            vaultItems = sessionManager.getItems()
+                            isUnlocked = true
+                        }
+                        else -> lockExternalError = currentStrings.errBioInvalidated
+                    }
+                },
+                onError = { err -> lockExternalError = err }
+            )
+        } else if (sessionManager.hasStrongBioKey()) {
+            val cipher = sessionManager.prepareStrongDecryptCipher()
+            if (cipher == null) {
+                lockExternalError = currentStrings.errBioInvalidated
+                return
+            }
+            BiometricAuthHelper.authenticateStrong(
+                activity = activity,
+                cipher = cipher,
+                title = currentStrings.bioPromptTitle,
+                subtitle = currentStrings.bioPromptSubtitleStrong,
+                negativeText = currentStrings.bioUseMasterPin,
+                onSuccess = { unlockedCipher ->
+                    when (sessionManager.unlockWithStrongCipher(unlockedCipher)) {
+                        UnlockResult.Success -> {
+                            vaultItems = sessionManager.getItems()
+                            isUnlocked = true
+                        }
+                        else -> lockExternalError = currentStrings.errBioInvalidated
+                    }
+                },
+                onError = { err -> lockExternalError = err }
+            )
+        }
+    }
+
+    fun enrollBiometric(fastMode: Boolean) {
+        if (fastMode) {
+            if (!BiometricAuthHelper.canUseFast(activity)) {
+                showToast(strings.bioUnavailableMsg)
+                return
+            }
+            BiometricAuthHelper.authenticateFast(
+                activity = activity,
+                title = strings.bioPromptTitle,
+                subtitle = strings.bioPromptSubtitleFast,
+                negativeText = strings.btnCancel,
+                onSuccess = {
+                    if (sessionManager.enableFastBiometric()) {
+                        biometricEnabled = true
+                        biometricFastMode = true
+                        showToast(strings.bioEnabledMsg)
+                    }
+                },
+                onError = { err -> showToast(err) }
+            )
+        } else {
+            if (!BiometricAuthHelper.canUseStrong(activity)) {
+                // Jika peranti hanya ada Face 2D (tiada Class 3), cadangkan Mod Pantas
+                if (BiometricAuthHelper.canUseFast(activity)) {
+                    enrollBiometric(fastMode = true)
+                } else {
+                    showToast(strings.bioUnavailableMsg)
+                }
+                return
+            }
+            val encryptCipher = try {
+                VaultCrypto.initStrongEncryptCipher()
+            } catch (_: Exception) {
+                showToast(strings.bioUnavailableMsg)
+                return
+            }
+            BiometricAuthHelper.authenticateStrong(
+                activity = activity,
+                cipher = encryptCipher,
+                title = strings.bioPromptTitle,
+                subtitle = strings.bioPromptSubtitleStrong,
+                negativeText = strings.btnCancel,
+                onSuccess = { verifiedCipher ->
+                    if (sessionManager.saveStrongBiometricWithCipher(verifiedCipher)) {
+                        biometricEnabled = true
+                        biometricFastMode = false
+                        showToast(strings.bioEnabledMsg)
+                    }
+                },
+                onError = { err -> showToast(err) }
+            )
+        }
+    }
+
+    if (!isSetupComplete || !isUnlocked) {
+        val canBioUnlock = isSetupComplete && biometricEnabled && (
+            (biometricFastMode && sessionManager.hasFastBioKey() && BiometricAuthHelper.canUseFast(activity)) ||
+                (!biometricFastMode && sessionManager.hasStrongBioKey() && BiometricAuthHelper.canUseStrong(activity))
+            )
+
+        LockScreen(
+            strings = strings,
+            isSetupMode = !isSetupComplete,
+            biometricAvailable = canBioUnlock,
+            initialLockoutSeconds = sessionManager.getRemainingLockoutSeconds(),
+            externalError = lockExternalError,
+            onSetupComplete = { masterPin ->
+                val ok = sessionManager.setupMaster(masterPin)
+                if (ok) {
+                    isSetupComplete = true
+                    isUnlocked = true
+                    vaultItems = sessionManager.getItems()
+                }
+                ok
+            },
+            onUnlockMaster = { masterPin ->
+                val result = sessionManager.unlockWithMaster(masterPin)
+                if (result is UnlockResult.Success) {
+                    vaultItems = sessionManager.getItems()
+                    isUnlocked = true
+                    lockExternalError = null
+                }
+                result
+            },
+            onTriggerBiometric = { triggerUnlockBiometric(strings) }
+        )
+        return
+    }
 
     Scaffold(
         containerColor = SapphireBg,
@@ -148,10 +305,15 @@ private fun SifirAppRoot(
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF111C33))
                         .border(1.dp, SapphireBorder, RoundedCornerShape(12.dp))
+                        .clickable {
+                            sessionManager.lock()
+                            vaultItems = emptyList()
+                            isUnlocked = false
+                        }
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "CYBER SAPPHIRE",
+                        text = "AES-256 • LOCK",
                         color = SapphireCyan,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -179,35 +341,73 @@ private fun SifirAppRoot(
                     strings = strings,
                     onCopyAndSave = { item ->
                         onCopySensitive(item.password)
-                        sessionVaultItems.add(0, item)
-                        scope.launch {
-                            snackbarHostState.showSnackbar(strings.copiedAndSavedMsg)
-                        }
+                        vaultItems = sessionManager.upsertItem(item)
+                        showToast(strings.copiedAndSavedMsg)
                     }
                 )
 
                 1 -> VaultScreen(
                     strings = strings,
-                    items = sessionVaultItems,
+                    items = vaultItems,
                     onCopyPassword = { secret ->
                         onCopySensitive(secret)
-                        scope.launch {
-                            snackbarHostState.showSnackbar(strings.copiedOnlyMsg)
-                        }
+                        showToast(strings.copiedOnlyMsg)
+                    },
+                    onUpsertItem = { item ->
+                        vaultItems = sessionManager.upsertItem(item)
+                        showToast(strings.savedMsg)
                     },
                     onDeleteItem = { id ->
-                        sessionVaultItems.removeAll { it.id == id }
+                        vaultItems = sessionManager.deleteItem(id)
+                        showToast(strings.deletedMsg)
                     }
                 )
 
                 2 -> SettingsScreen(
                     strings = strings,
                     language = language,
-                    onLanguageChange = { language = it },
+                    onLanguageChange = { newLang ->
+                        language = newLang
+                        sessionManager.prefs.language = newLang
+                    },
                     flagSecureEnabled = flagSecureEnabled,
                     onFlagSecureToggle = { enabled ->
                         flagSecureEnabled = enabled
                         onFlagSecureChanged(enabled)
+                    },
+                    biometricEnabled = biometricEnabled,
+                    biometricFastMode = biometricFastMode,
+                    onBiometricToggle = { enable ->
+                        if (enable) {
+                            enrollBiometric(fastMode = biometricFastMode)
+                        } else {
+                            sessionManager.disableBiometrics()
+                            biometricEnabled = false
+                            showToast(strings.bioDisabledMsg)
+                        }
+                    },
+                    onBiometricModeSelect = { fast ->
+                        if (fast != biometricFastMode || !biometricEnabled) {
+                            enrollBiometric(fastMode = fast)
+                        }
+                    },
+                    onChangeMasterPin = { current, newPin ->
+                        val ok = sessionManager.changeMasterSecret(current, newPin)
+                        if (ok) showToast(strings.masterChangedMsg)
+                        ok
+                    },
+                    onLockNow = {
+                        sessionManager.lock()
+                        vaultItems = emptyList()
+                        isUnlocked = false
+                    },
+                    onWipeAllData = {
+                        sessionManager.wipeAllData()
+                        vaultItems = emptyList()
+                        biometricEnabled = false
+                        biometricFastMode = false
+                        isSetupComplete = false
+                        isUnlocked = false
                     }
                 )
             }
