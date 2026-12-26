@@ -32,18 +32,18 @@ Tema UI       : Cyber Sapphire (Sleek Liquid Glass, Tetapan 1-Baris Suis/Dropdow
 - Auto-Padam Clipboard (AKTIF FASA 3): EXTRA_IS_SENSITIVE (Android 13+), OnPrimaryClipChangedListener (batal jika salin teks lain), notifikasi kiraan undur + butang "Padam Sekarang" (ClipboardClearReceiver), fallback padam bila app dibuka semula. Pilihan: 30s / 60s / Mati.
 - Pemasa Auto-Lock (AKTIF FASA 3): ProcessLifecycleOwner (ON_STOP/ON_START) + SystemClock.elapsedRealtime() + ACTION_SCREEN_OFF receiver. Pilihan: Segera / 1 Min / 3 Min.
 - Kod QR Offline dalam RAM (AKTIF FASA 3): ZXing Core lokal dalam memori RAM (Bitmap dimusnahkan onDispose, tiada fail imej disimpan), FLAG_SECURE dipasang pada Window Dialog QR, latar putih bersih + corak hitam, auto-tutup 45 saat.
-- Backup Vault Berenkripsi .vault (AKTIF FASA 3): Eksport/Import melalui SAF (CreateDocument/OpenDocument) dalam format JSON berenkripsi AES-256-GCM + PBKDF2 (salt & IV baru), menyokong mod Gabung atau Ganti Semua.
-- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN FASA 4, 5 & KEKAL FASA 6):
+- Backup Manual & Auto-Backup SAF Berenkripsi .vault (AKTIF FASA 3 & FASA 7):
+  * Manual Eksport/Import melalui SAF (CreateDocument/OpenDocument) dalam format JSON AES-256-GCM + PBKDF2 (mod Gabung atau Ganti Semua).
+  * Auto-Backup SAF Tempatan (Fasa 7): Pengguna pilih folder sekali melalui OpenDocumentTree (izin persistable) & tetapkan Kata Laluan Sandaran; kunci terbitan PBKDF2 256-bit dibungkus dalam Android Keystore (alias sifir_autobackup_keystore_key) tanpa menyimpan kata laluan asal.
+  * Berjalan senyap di latar belakang (Dispatchers.IO) setiap kali rekod ditambah, diedit, dipadam, atau diimport, menghasilkan fail .vault serasi 100% dengan fungsi Import.
+  * Kawalan Rolling Retention melalui dropdown: 1 Fail (Sifir_AutoBackup.vault timpa terus), 3 Terkini, atau 5 Terkini (padam fail lama automatik).
+- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN FASA 4, 5, 6 & KEKAL FASA 7):
   * Butang manual "Semak Kemaskini" + "Muat Turun" + "Pasang APK Tersimpan" terletak di kedudukan utama atas dalam SettingsScreen.kt (merujuk version.json dari GitHub MuzRC/Sifir).
   * ApkDownloadService.kt jalankan muat turun berterusan di Foreground Service (dataSync) bersama PARTIAL_WAKE_LOCK walaupun skrin dimatikan (screen off).
-  * ApkInstaller.kt laksana auto-install satu kali (tryAutoInstallOnce) melalui FileProvider selepas muat turun selesai dan dilancarkan bersih tanpa menyebabkan aplikasi membeku (anti-freeze).
-- UI Sleek Liquid Glass & Tetapan 1-Baris (FASA 5 & 6):
-  * Palet Deep Obsidian Sapphire (#050814 + ambient glow #0B1733), bingkai kaca nipis (GlassTopRim) & kilat halus moden.
-  * Custom SleekSlider & GlossyFab serta GlossyDropdownBox bergaya kaca Cyber Sapphire.
-  * Tab Tetapan dipermudah kepada baris 1-lajur kemas (Label di kiri, Suis On/Off atau kotak Dropdown di hujung kanan) bagi Mod Biometrik, Auto-Kunci, Auto-Padam Clipboard, dan Bahasa.
+  * ApkInstaller.kt laksana auto-install satu kali (tryAutoInstallOnce) melalui FileProvider selepas muat turun selesai tanpa menyebabkan aplikasi membeku (anti-freeze).
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 6)
+2. STRUKTUR DIREKTORI SEMASA (FASA 7)
 ------------------------------------------------------------
 Sifir/
 ├── .github/
@@ -67,6 +67,7 @@ Sifir/
         │   │   ├── VaultBackupManager.kt
         │   │   └── VaultCrypto.kt
         │   ├── data/
+        │   │   ├── AutoBackupManager.kt
         │   │   ├── VaultDatabaseHelper.kt
         │   │   ├── VaultPreferences.kt
         │   │   └── VaultSessionManager.kt
@@ -118,23 +119,29 @@ Sifir/
 - FASA 3 (BUILD HIJAU): Pemasa Auto-Padam Clipboard + notifikasi kiraan undur, Pemasa Auto-Lock (ProcessLifecycleOwner + elapsedRealtime + ACTION_SCREEN_OFF), Kod QR Offline dalam RAM + FLAG_SECURE dialog, dan Eksport/Import fail sandaran .vault berenkripsi.
 - FASA 4 (BUILD HIJAU): Sistem In-App Updater manual (UpdateModels, UpdateManager, ApkDownloadService Foreground Service + WakeLock, ApkInstaller auto-install satu-kali anti-freeze, FileProvider).
 - FASA 5 (BUILD HIJAU): Rombakan UI Sleek Liquid Glass Cyber Sapphire — buang efek plastik lama, sifar teks pecah dalam butang, custom SleekSlider bulat bercahaya, Tab Penjana padat 1 skrin, GlossyFab, FlowRow dalam dialog, dan bar navigasi ramping.
-- FASA 6: Kemaskini susun atur Tab Tetapan kepada gaya 1-baris lapang (Label kiri + Suis On/Off atau GlossyDropdownBox kaca di hujung kanan) untuk Mod Biometrik, Auto-Kunci, Auto-Padam Clipboard, dan Bahasa. Kad In-App Updater kekal di kedudukan utama atas.
+- FASA 6 (BUILD HIJAU): Susun atur Tab Tetapan 1-baris lapang dengan Suis On/Off & GlossyDropdownBox kaca Cyber Sapphire.
+- FASA 7: Auto-Backup Folder Tempatan SAF (AutoBackupManager.kt + androidx.documentfile) dengan kunci PBKDF2 berbungkus Android Keystore, pencetus automatik on-change (tambah/edit/padam/import), Rolling Retention (1 Fail / 3 Terkini / 5 Terkini), paparan folder & tarikh sandaran terakhir di Tetapan, dan serasi 100% dengan fungsi Import .vault sedia ada.
 
 [SEDANG DILAKSANAKAN]
-- Ujian binaan (compile) Fasa 6 di GitHub Actions & semakan susun atur 1-baris Tab Tetapan pada peranti.
+- Ujian binaan (compile) Fasa 7 di GitHub Actions & ujian lapangan Auto-Backup SAF tempatan pada peranti.
 
 [DALAM PERANCANGAN]
-- Penyesuaian halus tambahan jika ada maklum balas selepas penggunaan harian.
+- Penyesuaian pasca-ujian harian (pilihan — contohnya Recovery Key atau pratetap pantas Wi-Fi/Bank jika diperlukan nanti).
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 6)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 7)
 ------------------------------------------------------------
 [DITAMBAH]
-- Tiada
+- app/src/main/java/com/muzrc/sifir/data/AutoBackupManager.kt
 
 [DIUBAH]
-- app/src/main/java/com/muzrc/sifir/ui/components/GlossyComponents.kt
+- app/build.gradle.kts
+- app/src/main/java/com/muzrc/sifir/crypto/VaultCrypto.kt
+- app/src/main/java/com/muzrc/sifir/crypto/VaultBackupManager.kt
+- app/src/main/java/com/muzrc/sifir/data/VaultPreferences.kt
+- app/src/main/java/com/muzrc/sifir/i18n/AppStrings.kt
 - app/src/main/java/com/muzrc/sifir/ui/screens/SettingsScreen.kt
+- app/src/main/java/com/muzrc/sifir/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]

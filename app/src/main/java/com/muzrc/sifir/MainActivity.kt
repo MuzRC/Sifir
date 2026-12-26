@@ -1,6 +1,7 @@
 package com.muzrc.sifir
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -44,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,6 +65,8 @@ import androidx.fragment.app.FragmentActivity
 import com.muzrc.sifir.crypto.BiometricAuthHelper
 import com.muzrc.sifir.crypto.VaultBackupManager
 import com.muzrc.sifir.crypto.VaultCrypto
+import com.muzrc.sifir.data.AutoBackupManager
+import com.muzrc.sifir.data.AutoBackupOutcome
 import com.muzrc.sifir.data.UnlockResult
 import com.muzrc.sifir.data.VaultSessionManager
 import com.muzrc.sifir.i18n.SifirStrings
@@ -149,6 +153,14 @@ private fun SifirAppRoot(
     var autoLockSeconds by remember { mutableIntStateOf(sessionManager.prefs.autoLockSeconds) }
     var clipboardClearSeconds by remember { mutableIntStateOf(sessionManager.prefs.clipboardClearSeconds) }
 
+    // State Auto-Backup SAF (Fasa 7)
+    var autoBackupEnabled by remember { mutableStateOf(sessionManager.prefs.autoBackupEnabled) }
+    var autoBackupFolderName by remember { mutableStateOf(sessionManager.prefs.autoBackupFolderName) }
+    var autoBackupRetention by remember { mutableIntStateOf(sessionManager.prefs.autoBackupRetention) }
+    var autoBackupLastMillis by remember { mutableLongStateOf(sessionManager.prefs.autoBackupLastMillis) }
+    var autoBackupError by remember { mutableStateOf<String?>(null) }
+    var pendingAutoBackupPassword by remember { mutableStateOf<String?>(null) }
+
     var isSetupComplete by remember { mutableStateOf(sessionManager.isSetupComplete) }
     var isUnlocked by remember { mutableStateOf(sessionManager.isUnlocked) }
     var vaultItems by remember { mutableStateOf<List<VaultItem>>(sessionManager.getItems()) }
@@ -169,6 +181,27 @@ private fun SifirAppRoot(
 
     fun showToast(msg: String) {
         scope.launch { snackbarHostState.showSnackbar(msg) }
+    }
+
+    fun triggerAutoBackupInBackground(itemsSnapshot: List<VaultItem>, showSuccessToast: String? = null) {
+        if (!sessionManager.prefs.autoBackupEnabled) return
+        scope.launch {
+            when (val outcome = AutoBackupManager.performAutoBackup(activity, sessionManager.prefs, itemsSnapshot)) {
+                is AutoBackupOutcome.Success -> {
+                    autoBackupLastMillis = outcome.timestampMillis
+                    autoBackupError = null
+                    if (showSuccessToast != null) {
+                        showToast(showSuccessToast)
+                    }
+                }
+                is AutoBackupOutcome.Error -> {
+                    autoBackupError = outcome.message
+                    if (showSuccessToast != null) {
+                        showToast("${strings.autoBackupFailedPrefix} ${outcome.message}")
+                    }
+                }
+            }
+        }
     }
 
     LaunchedEffect(downloadState.phase, downloadState.savedApkPath) {
@@ -219,6 +252,48 @@ private fun SifirAppRoot(
         )
         manager.start()
         onDispose { manager.stop() }
+    }
+
+    // Pelancar SAF Pilih Folder Auto-Backup (OpenDocumentTree)
+    val autoBackupFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        val pendingPass = pendingAutoBackupPassword
+        pendingAutoBackupPassword = null
+
+        if (treeUri != null) {
+            try {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                activity.contentResolver.takePersistableUriPermission(treeUri, flags)
+            } catch (_: Exception) {
+            }
+
+            if (pendingPass != null) {
+                val keyOk = AutoBackupManager.setupAutoBackupKey(sessionManager.prefs, pendingPass)
+                if (!keyOk) {
+                    showToast(strings.exportFailedMsg)
+                    return@rememberLauncherForActivityResult
+                }
+            }
+
+            if (sessionManager.prefs.hasAutoBackupKey()) {
+                val folderName = AutoBackupManager.resolveFolderDisplayName(activity, treeUri)
+                sessionManager.prefs.autoBackupTreeUri = treeUri.toString()
+                sessionManager.prefs.autoBackupFolderName = folderName
+                sessionManager.prefs.autoBackupEnabled = true
+
+                autoBackupFolderName = folderName
+                autoBackupEnabled = true
+                autoBackupError = null
+
+                val toastMsg = if (pendingPass != null) {
+                    strings.autoBackupEnabledMsg
+                } else {
+                    strings.autoBackupFolderUpdatedMsg
+                }
+                triggerAutoBackupInBackground(sessionManager.getItems(), showSuccessToast = toastMsg)
+            }
+        }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -474,8 +549,10 @@ private fun SifirAppRoot(
                     0 -> GeneratorScreen(
                         strings = strings,
                         onCopyAndSave = { item ->
-                            vaultItems = sessionManager.upsertItem(item)
+                            val updated = sessionManager.upsertItem(item)
+                            vaultItems = updated
                             copySecretWithTimer(item.password, strings.copiedAndSavedMsg)
+                            triggerAutoBackupInBackground(updated)
                         }
                     )
 
@@ -487,12 +564,16 @@ private fun SifirAppRoot(
                             copySecretWithTimer(secret, strings.copiedOnlyMsg)
                         },
                         onUpsertItem = { item ->
-                            vaultItems = sessionManager.upsertItem(item)
+                            val updated = sessionManager.upsertItem(item)
+                            vaultItems = updated
                             showToast(strings.savedMsg)
+                            triggerAutoBackupInBackground(updated)
                         },
                         onDeleteItem = { id ->
-                            vaultItems = sessionManager.deleteItem(id)
+                            val updated = sessionManager.deleteItem(id)
+                            vaultItems = updated
                             showToast(strings.deletedMsg)
+                            triggerAutoBackupInBackground(updated)
                         }
                     )
 
@@ -542,6 +623,31 @@ private fun SifirAppRoot(
                         onRequestImportVault = {
                             importLauncher.launch(arrayOf("*/*"))
                         },
+                        autoBackupEnabled = autoBackupEnabled,
+                        autoBackupFolderName = autoBackupFolderName,
+                        autoBackupRetention = autoBackupRetention,
+                        autoBackupLastMillis = autoBackupLastMillis,
+                        autoBackupError = autoBackupError,
+                        onStartEnableAutoBackup = { backupPassword ->
+                            pendingAutoBackupPassword = backupPassword
+                            autoBackupFolderLauncher.launch(null)
+                        },
+                        onDisableAutoBackup = {
+                            AutoBackupManager.disableAutoBackup(sessionManager.prefs)
+                            autoBackupEnabled = false
+                            autoBackupFolderName = null
+                            autoBackupLastMillis = 0L
+                            autoBackupError = null
+                            showToast(strings.autoBackupDisabledMsg)
+                        },
+                        onAutoBackupRetentionChange = { count ->
+                            autoBackupRetention = count
+                            sessionManager.prefs.autoBackupRetention = count
+                        },
+                        onChangeAutoBackupFolder = {
+                            pendingAutoBackupPassword = null
+                            autoBackupFolderLauncher.launch(null)
+                        },
                         onChangeMasterPin = { current, newPin ->
                             val ok = sessionManager.changeMasterSecret(current, newPin)
                             if (ok) showToast(strings.masterChangedMsg)
@@ -558,6 +664,10 @@ private fun SifirAppRoot(
                             vaultItems = emptyList()
                             biometricEnabled = false
                             biometricFastMode = false
+                            autoBackupEnabled = false
+                            autoBackupFolderName = null
+                            autoBackupLastMillis = 0L
+                            autoBackupError = null
                             isSetupComplete = false
                             isUnlocked = false
                         },
@@ -658,9 +768,11 @@ private fun SifirAppRoot(
                         val rawBytes = activity.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: throw IllegalStateException("Empty file")
                         val imported = VaultBackupManager.importFromEncryptedVault(rawBytes, importPassword)
-                        vaultItems = sessionManager.importItems(imported, replaceAll)
+                        val updated = sessionManager.importItems(imported, replaceAll)
+                        vaultItems = updated
                         pendingImportUri = null
                         showToast(strings.importSuccessTemplate.replace("%d", imported.size.toString()))
+                        triggerAutoBackupInBackground(updated)
                     } catch (_: Exception) {
                         importError = strings.importFailedMsg
                     }

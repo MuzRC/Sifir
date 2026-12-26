@@ -15,6 +15,20 @@ object VaultBackupManager {
     private const val KDF_ITERATIONS = 210_000
 
     fun exportToEncryptedVault(items: List<VaultItem>, backupSecret: String): ByteArray {
+        val salt = VaultCrypto.generateSalt()
+        val key = VaultCrypto.deriveKek(backupSecret.toCharArray(), salt)
+        return try {
+            exportWithDerivedKey(items, key, salt)
+        } finally {
+            VaultCrypto.wipe(key)
+        }
+    }
+
+    fun exportWithDerivedKey(
+        items: List<VaultItem>,
+        derivedKey: ByteArray,
+        salt: ByteArray
+    ): ByteArray {
         val itemsArray = JSONArray()
         items.forEach { item ->
             itemsArray.put(
@@ -34,10 +48,8 @@ object VaultBackupManager {
             put("items", itemsArray)
         }.toString().toByteArray(Charsets.UTF_8)
 
-        val salt = VaultCrypto.generateSalt()
-        val key = VaultCrypto.deriveKek(backupSecret.toCharArray(), salt)
         return try {
-            val encrypted = VaultCrypto.encryptAesGcm(key, plainJson)
+            val encrypted = VaultCrypto.encryptAesGcm(derivedKey, plainJson)
             val envelope = JSONObject().apply {
                 put("format", FORMAT_ID)
                 put("version", FORMAT_VERSION)
@@ -49,7 +61,6 @@ object VaultBackupManager {
             }
             envelope.toString(2).toByteArray(Charsets.UTF_8)
         } finally {
-            VaultCrypto.wipe(key)
             VaultCrypto.wipe(plainJson)
         }
     }

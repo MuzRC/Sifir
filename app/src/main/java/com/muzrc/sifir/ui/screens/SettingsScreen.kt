@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Refresh
@@ -39,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muzrc.sifir.BuildConfig
@@ -60,6 +62,9 @@ import com.muzrc.sifir.ui.theme.TextSecondary
 import com.muzrc.sifir.updater.DownloadPhase
 import com.muzrc.sifir.updater.DownloadState
 import com.muzrc.sifir.updater.ReleaseInfo
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -78,9 +83,20 @@ fun SettingsScreen(
     onClipboardClearChange: (Int) -> Unit,
     onRequestExportVault: (String) -> Unit,
     onRequestImportVault: () -> Unit,
+    // Auto-Backup SAF (Fasa 7)
+    autoBackupEnabled: Boolean,
+    autoBackupFolderName: String?,
+    autoBackupRetention: Int,
+    autoBackupLastMillis: Long,
+    autoBackupError: String?,
+    onStartEnableAutoBackup: (String) -> Unit,
+    onDisableAutoBackup: () -> Unit,
+    onAutoBackupRetentionChange: (Int) -> Unit,
+    onChangeAutoBackupFolder: () -> Unit,
     onChangeMasterPin: (String, String) -> Boolean,
     onLockNow: () -> Unit,
     onWipeAllData: () -> Unit,
+    // In-App Updater (Peraturan 8)
     isCheckingUpdate: Boolean,
     availableRelease: ReleaseInfo?,
     updateStatusMessage: String?,
@@ -93,6 +109,9 @@ fun SettingsScreen(
     var showChangePinDialog by remember { mutableStateOf(false) }
     var showWipeDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
+    var showAutoBackupSetupDialog by remember { mutableStateOf(false) }
+
+    val backupDateFmt = remember { SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()) }
 
     Column(
         modifier = Modifier
@@ -208,7 +227,7 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Keselamatan & Biometrik (Susunan 1 Baris Kemas: Label Kiri + Suis / Dropdown Kanan)
+        // 2. Keselamatan & Biometrik (Susunan 1 Baris Kemas)
         FrostedGlassCard {
             Text(
                 text = strings.settingsSecurityTitle,
@@ -218,7 +237,6 @@ fun SettingsScreen(
             )
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Baris 1: Cap Jari & Muka (Suis)
             SettingSwitchRow(
                 title = strings.settingsBiometricLabel,
                 subtitle = strings.settingsBiometricDesc,
@@ -226,7 +244,6 @@ fun SettingsScreen(
                 onCheckedChange = onBiometricToggle
             )
 
-            // Baris 2: Mod Biometrik (Dropdown)
             if (biometricEnabled) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
                 val bioOptions = listOf(
@@ -253,7 +270,6 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
 
-            // Baris 3: Auto-Kunci (Dropdown)
             val autoLockOptions = listOf(
                 0 to strings.autoLockImmediate,
                 60 to strings.autoLock1Min,
@@ -271,7 +287,6 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
 
-            // Baris 4: Auto-Padam Clipboard (Dropdown)
             val clipOptions = listOf(
                 30 to strings.clipTimer30s,
                 60 to strings.clipTimer60s,
@@ -289,7 +304,6 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
 
-            // Baris 5: Halang Tangkap Layar (Suis)
             SettingSwitchRow(
                 title = strings.settingsScreenShield,
                 subtitle = strings.settingsScreenShieldDesc,
@@ -320,7 +334,7 @@ fun SettingsScreen(
             }
         }
 
-        // 3. Umum & Sandaran (.vault)
+        // 3. Umum, Sandaran Manual & Auto-Backup SAF (Fasa 7)
         FrostedGlassCard {
             val langOptions = listOf(
                 AppLanguage.BM to "Melayu",
@@ -368,6 +382,94 @@ fun SettingsScreen(
                     onClick = onRequestImportVault,
                     modifier = Modifier.weight(1f)
                 )
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = SapphireBorder)
+
+            // Auto-Backup SAF (Suis + Pilihan 1-Baris)
+            SettingSwitchRow(
+                title = strings.autoBackupTitle,
+                subtitle = strings.autoBackupDesc,
+                checked = autoBackupEnabled,
+                onCheckedChange = { enable ->
+                    if (enable) {
+                        showAutoBackupSetupDialog = true
+                    } else {
+                        onDisableAutoBackup()
+                    }
+                }
+            )
+
+            if (autoBackupEnabled) {
+                Spacer(modifier = Modifier.height(10.dp))
+                val retentionOptions = listOf(
+                    1 to strings.autoBackupKeep1,
+                    3 to strings.autoBackupKeep3,
+                    5 to strings.autoBackupKeep5
+                )
+                val retentionLabel = retentionOptions.firstOrNull { it.first == autoBackupRetention }?.second
+                    ?: strings.autoBackupKeep3
+                SettingDropdownRow(
+                    title = strings.autoBackupRetentionTitle,
+                    selectedLabel = retentionLabel,
+                    options = retentionOptions,
+                    selectedValue = autoBackupRetention,
+                    onSelect = onAutoBackupRetentionChange
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.autoBackupFolderTitle,
+                            color = TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = autoBackupFolderName ?: "Folder SAF",
+                            color = SapphireCyan,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    GlossySecondaryButton(
+                        text = strings.autoBackupChangeFolderBtn,
+                        icon = Icons.Rounded.FolderOpen,
+                        height = 38.dp,
+                        fontSize = 13.sp,
+                        onClick = onChangeAutoBackupFolder,
+                        modifier = Modifier.width(104.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                val lastStr = if (autoBackupLastMillis > 0L) {
+                    backupDateFmt.format(Date(autoBackupLastMillis))
+                } else {
+                    strings.autoBackupNever
+                }
+                Text(
+                    text = "${strings.autoBackupLastPrefix} $lastStr",
+                    color = SapphireSuccess,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                if (!autoBackupError.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${strings.autoBackupFailedPrefix} $autoBackupError",
+                        color = SapphireDanger,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
 
@@ -421,6 +523,62 @@ fun SettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(6.dp))
+    }
+
+    // Dialog Persediaan Kata Laluan Auto-Backup SAF
+    if (showAutoBackupSetupDialog) {
+        var backupPass by remember { mutableStateOf("") }
+        var confirmPass by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showAutoBackupSetupDialog = false },
+            containerColor = SapphireSurface,
+            title = { Text(strings.autoBackupSetupTitle, color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(strings.autoBackupSetupDesc, color = TextSecondary, fontSize = 13.sp)
+                    OutlinedTextField(
+                        value = backupPass,
+                        onValueChange = { backupPass = it; error = null },
+                        label = { Text(strings.exportPasswordLabel, fontSize = 12.sp) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = confirmPass,
+                        onValueChange = { confirmPass = it; error = null },
+                        label = { Text(strings.confirmMasterPinLabel, fontSize = 12.sp) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (error != null) {
+                        Text(text = error ?: "", color = SapphireDanger, fontSize = 13.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    when {
+                        backupPass.length < 6 -> error = strings.errMinLength
+                        backupPass != confirmPass -> error = strings.errMismatch
+                        else -> {
+                            showAutoBackupSetupDialog = false
+                            onStartEnableAutoBackup(backupPass)
+                        }
+                    }
+                }) {
+                    Text(strings.autoBackupContinueBtn, color = SapphireCyan, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAutoBackupSetupDialog = false }) {
+                    Text(strings.btnCancel, color = TextSecondary)
+                }
+            }
+        )
     }
 
     if (showExportDialog) {

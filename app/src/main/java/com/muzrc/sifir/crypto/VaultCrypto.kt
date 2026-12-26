@@ -32,6 +32,7 @@ object VaultCrypto {
 
     private const val KEYSTORE_ALIAS_STRONG = "sifir_biometric_strong_key"
     private const val KEYSTORE_ALIAS_FAST = "sifir_biometric_fast_key"
+    private const val KEYSTORE_ALIAS_AUTOBACKUP = "sifir_autobackup_keystore_key"
 
     private val secureRandom = SecureRandom()
 
@@ -148,14 +149,14 @@ object VaultCrypto {
 
     // --- Android Keystore (Mod Pantas untuk Cap Jari + Face 2D Class 2) ---
 
-    private fun getOrCreateFastKey(): SecretKey {
+    private fun getOrCreateSimpleKey(alias: String): SecretKey {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val existing = ks.getKey(KEYSTORE_ALIAS_FAST, null) as? SecretKey
+        val existing = ks.getKey(alias, null) as? SecretKey
         if (existing != null) return existing
 
         val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
-            KEYSTORE_ALIAS_FAST,
+            alias,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -167,7 +168,7 @@ object VaultCrypto {
     }
 
     fun encryptWithFastKeystore(plaintext: ByteArray): EncryptedPayload {
-        val key = getOrCreateFastKey()
+        val key = getOrCreateSimpleKey(KEYSTORE_ALIAS_FAST)
         val cipher = Cipher.getInstance(AES_GCM)
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val ciphertext = cipher.doFinal(plaintext)
@@ -186,9 +187,36 @@ object VaultCrypto {
         }
     }
 
+    // --- Android Keystore (Kunci Auto-Backup Senyap) ---
+
+    fun encryptWithAutoBackupKeystore(plaintext: ByteArray): EncryptedPayload {
+        val key = getOrCreateSimpleKey(KEYSTORE_ALIAS_AUTOBACKUP)
+        val cipher = Cipher.getInstance(AES_GCM)
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        val ciphertext = cipher.doFinal(plaintext)
+        return EncryptedPayload(iv = cipher.iv, ciphertext = ciphertext)
+    }
+
+    fun decryptWithAutoBackupKeystore(iv: ByteArray, ciphertext: ByteArray): ByteArray? {
+        return try {
+            val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            val key = ks.getKey(KEYSTORE_ALIAS_AUTOBACKUP, null) as? SecretKey ?: return null
+            val cipher = Cipher.getInstance(AES_GCM)
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.doFinal(ciphertext)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun clearAutoBackupKeystoreKey() {
+        deleteKeystoreAlias(KEYSTORE_ALIAS_AUTOBACKUP)
+    }
+
     fun clearAllKeystoreKeys() {
         deleteKeystoreAlias(KEYSTORE_ALIAS_STRONG)
         deleteKeystoreAlias(KEYSTORE_ALIAS_FAST)
+        deleteKeystoreAlias(KEYSTORE_ALIAS_AUTOBACKUP)
     }
 
     private fun deleteKeystoreAlias(alias: String) {
