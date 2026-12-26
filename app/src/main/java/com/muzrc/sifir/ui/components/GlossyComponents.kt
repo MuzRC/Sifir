@@ -3,15 +3,19 @@ package com.muzrc.sifir.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,41 +23,57 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.muzrc.sifir.ui.theme.GlassTopRim
 import com.muzrc.sifir.ui.theme.SapphireBorder
 import com.muzrc.sifir.ui.theme.SapphireBorderBright
-import com.muzrc.sifir.ui.theme.SapphireCard
+import com.muzrc.sifir.ui.theme.SapphireCardBottom
+import com.muzrc.sifir.ui.theme.SapphireCardTop
 import com.muzrc.sifir.ui.theme.SapphireCyan
 import com.muzrc.sifir.ui.theme.SapphireDanger
+import com.muzrc.sifir.ui.theme.SapphireDangerDarkBottom
+import com.muzrc.sifir.ui.theme.SapphireDangerDarkTop
 import com.muzrc.sifir.ui.theme.SapphireDeep
 import com.muzrc.sifir.ui.theme.SapphireElectric
 import com.muzrc.sifir.ui.theme.TextPrimary
 import com.muzrc.sifir.ui.theme.TextSecondary
+import kotlin.math.roundToInt
 
 @Composable
 fun FrostedGlassCard(
     modifier: Modifier = Modifier,
     borderColor: Color = SapphireBorder,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 18.dp,
+    contentPadding: PaddingValues = PaddingValues(14.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -62,33 +82,24 @@ fun FrostedGlassCard(
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xE0162544),
-                        SapphireCard
-                    )
+                    colors = listOf(SapphireCardTop, SapphireCardBottom)
                 )
             )
-            .border(width = 1.dp, color = borderColor, shape = shape)
-    ) {
-        // Garis kilat halus di bahagian atas kad kaca
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color(0x55FFFFFF),
-                            Color.Transparent
-                        )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        if (borderColor == SapphireBorder) GlassTopRim else borderColor,
+                        borderColor
                     )
-                )
-        )
+                ),
+                shape = shape
+            )
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(contentPadding),
             content = content
         )
     }
@@ -100,14 +111,15 @@ fun GlossyPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    height: Dp = 58.dp,
+    height: Dp = 52.dp,
+    fontSize: TextUnit = 15.sp,
     isDanger: Boolean = false
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
@@ -115,34 +127,33 @@ fun GlossyPrimaryButton(
         label = "glossyPrimaryScale"
     )
 
-    val topColor = if (isDanger) Color(0xFFFB7185) else SapphireElectric
-    val bottomColor = if (isDanger) Color(0xFFBE123C) else SapphireDeep
-    val glowColor = if (isDanger) SapphireDanger else SapphireElectric
-    val shape = RoundedCornerShape(28.dp)
+    val bgBrush = if (isDanger) {
+        Brush.verticalGradient(listOf(SapphireDangerDarkTop, SapphireDangerDarkBottom))
+    } else {
+        Brush.verticalGradient(listOf(SapphireElectric, SapphireDeep))
+    }
+    val borderBrush = if (isDanger) {
+        Brush.verticalGradient(listOf(Color(0xBBFB7185), Color(0x66F43F5E)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0x80BAE6FD), Color(0x3338BDF8)))
+    }
+    val glowColor = if (isDanger) Color(0x66F43F5E) else Color(0x660284C7)
+    val contentColor = if (isDanger) Color(0xFFFFE4E6) else Color.White
+    val shape = RoundedCornerShape(16.dp)
 
     Box(
         modifier = modifier
             .scale(scale)
             .height(height)
             .shadow(
-                elevation = 12.dp,
+                elevation = 8.dp,
                 shape = shape,
                 ambientColor = glowColor,
                 spotColor = glowColor
             )
             .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(topColor, bottomColor)
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color(0x99FFFFFF), Color(0x22FFFFFF))
-                ),
-                shape = shape
-            )
+            .background(bgBrush)
+            .border(width = 1.dp, brush = borderBrush, shape = shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -152,37 +163,40 @@ fun GlossyPrimaryButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Pantulan kaca atas (specular highlight)
+        // Kilat kaca moden halus di pinggir atas sahaja (bukan plastik tebal)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(height / 2)
+                .height(height * 0.42f)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0x45FFFFFF), Color.Transparent)
+                        colors = listOf(Color(0x22FFFFFF), Color.Transparent)
                     )
                 )
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            modifier = Modifier.padding(horizontal = 12.dp)
         ) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
+                    tint = if (isDanger) SapphireDanger else contentColor,
+                    modifier = Modifier.size(19.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
             }
             Text(
                 text = text,
-                color = Color.White,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                color = contentColor,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -194,20 +208,21 @@ fun GlossySecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    height: Dp = 58.dp
+    height: Dp = 52.dp,
+    fontSize: TextUnit = 15.sp
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.97f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "glossySecondaryScale"
     )
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(16.dp)
 
     Box(
         modifier = modifier
@@ -216,10 +231,16 @@ fun GlossySecondaryButton(
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF1B2E52), Color(0xFF0E1A33))
+                    colors = listOf(Color(0xFF162440), Color(0xFF0C1528))
                 )
             )
-            .border(width = 1.dp, color = SapphireBorderBright, shape = shape)
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(GlassTopRim, SapphireBorderBright)
+                ),
+                shape = shape
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -232,33 +253,36 @@ fun GlossySecondaryButton(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(height / 2)
+                .height(height * 0.4f)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0x28FFFFFF), Color.Transparent)
+                        colors = listOf(Color(0x16FFFFFF), Color.Transparent)
                     )
                 )
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 14.dp)
+            modifier = Modifier.padding(horizontal = 12.dp)
         ) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = SapphireCyan,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(19.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
             }
             Text(
                 text = text,
                 color = TextPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = fontSize,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -269,36 +293,42 @@ fun GlossyToggleButton(
     label: String,
     checked: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    height: Dp = 46.dp,
+    fontSize: TextUnit = 14.sp
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
+        targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "glossyToggleScale"
     )
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(14.dp)
 
     Box(
         modifier = modifier
             .scale(scale)
-            .height(54.dp)
+            .height(height)
             .clip(shape)
             .background(
                 if (checked) {
                     Brush.verticalGradient(listOf(SapphireElectric, SapphireDeep))
                 } else {
-                    Brush.verticalGradient(listOf(Color(0xFF15223B), Color(0xFF0C1528)))
+                    Brush.verticalGradient(listOf(Color(0xFF111B30), Color(0xFF090F1E)))
                 }
             )
             .border(
                 width = 1.dp,
-                color = if (checked) Color(0x99FFFFFF) else SapphireBorder,
+                brush = if (checked) {
+                    Brush.verticalGradient(listOf(Color(0x88BAE6FD), Color(0x4438BDF8)))
+                } else {
+                    Brush.verticalGradient(listOf(Color(0x22FFFFFF), SapphireBorder))
+                },
                 shape = shape
             )
             .clickable(
@@ -307,25 +337,187 @@ fun GlossyToggleButton(
             ) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onToggle()
-            },
+            }
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         if (checked) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(26.dp)
+                    .height(height * 0.42f)
                     .align(Alignment.TopCenter)
                     .background(
-                        Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color.Transparent))
+                        Brush.verticalGradient(listOf(Color(0x20FFFFFF), Color.Transparent))
                     )
             )
         }
         Text(
             text = label,
             color = if (checked) Color.White else TextSecondary,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = fontSize,
+            fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+fun GlossyFab(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val haptic = LocalHapticFeedback.current
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "glossyFabScale"
+    )
+
+    Box(
+        modifier = modifier
+            .scale(scale)
+            .size(58.dp)
+            .shadow(
+                elevation = 12.dp,
+                shape = CircleShape,
+                ambientColor = SapphireElectric,
+                spotColor = SapphireElectric
+            )
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(SapphireCyan, SapphireDeep)))
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x3338BDF8))),
+                shape = CircleShape
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(listOf(Color(0x30FFFFFF), Color.Transparent))
+                )
+        )
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+@Composable
+fun SleekSlider(
+    value: Int,
+    min: Int,
+    max: Int,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var widthPx by remember { mutableFloatStateOf(1f) }
+    val fraction = ((value - min).toFloat() / (max - min).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+
+    fun updateFromX(x: Float) {
+        val ratio = (x / widthPx).coerceIn(0f, 1f)
+        val mapped = min + (ratio * (max - min)).roundToInt()
+        if (mapped != value) {
+            onValueChange(mapped.coerceIn(min, max))
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .onSizeChanged { size -> widthPx = size.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(min, max) {
+                detectTapGestures { offset -> updateFromX(offset.x) }
+            }
+            .pointerInput(min, max) {
+                detectHorizontalDragGestures { change, _ ->
+                    change.consume()
+                    updateFromX(change.position.x)
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+        ) {
+            val trackHeight = 7.dp.toPx()
+            val thumbRadius = 11.dp.toPx()
+            val pad = thumbRadius
+            val usableWidth = (size.width - pad * 2f).coerceAtLeast(1f)
+            val centerY = size.height / 2f
+            val thumbX = pad + usableWidth * fraction
+
+            // Trek latar gelap
+            drawRoundRect(
+                color = Color(0xFF17233B),
+                topLeft = Offset(pad, centerY - trackHeight / 2f),
+                size = Size(usableWidth, trackHeight),
+                cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+            )
+
+            // Trek aktif bercahaya Cyber Sapphire
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(SapphireDeep, SapphireElectric, SapphireCyan),
+                    startX = pad,
+                    endX = thumbX.coerceAtLeast(pad + 1f)
+                ),
+                topLeft = Offset(pad, centerY - trackHeight / 2f),
+                size = Size((thumbX - pad).coerceAtLeast(0f), trackHeight),
+                cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+            )
+
+            // Cahaya luar kepala bulat (glow)
+            drawCircle(
+                color = Color(0x4438BDF8),
+                radius = thumbRadius + 5.dp.toPx(),
+                center = Offset(thumbX, centerY)
+            )
+
+            // Kepala bulat berkilat
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White, SapphireCyan),
+                    startY = centerY - thumbRadius,
+                    endY = centerY + thumbRadius
+                ),
+                radius = thumbRadius,
+                center = Offset(thumbX, centerY)
+            )
+
+            // Titik tengah gelap elegan
+            drawCircle(
+                color = SapphireDeep,
+                radius = 4.dp.toPx(),
+                center = Offset(thumbX, centerY)
+            )
+        }
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -46,6 +47,7 @@ import com.muzrc.sifir.ui.components.FrostedGlassCard
 import com.muzrc.sifir.ui.components.GlossyPrimaryButton
 import com.muzrc.sifir.ui.components.GlossySecondaryButton
 import com.muzrc.sifir.ui.components.GlossyToggleButton
+import com.muzrc.sifir.ui.theme.SapphireBorder
 import com.muzrc.sifir.ui.theme.SapphireCyan
 import com.muzrc.sifir.ui.theme.SapphireDanger
 import com.muzrc.sifir.ui.theme.SapphireElectric
@@ -78,7 +80,6 @@ fun SettingsScreen(
     onChangeMasterPin: (String, String) -> Boolean,
     onLockNow: () -> Unit,
     onWipeAllData: () -> Unit,
-    // In-App Updater (Peraturan 8)
     isCheckingUpdate: Boolean,
     availableRelease: ReleaseInfo?,
     updateStatusMessage: String?,
@@ -96,125 +97,125 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. Kad Kemas Kini Aplikasi Manual (Kedudukan Utama - Peraturan 8)
         FrostedGlassCard {
-            Text(
-                text = strings.updaterCardTitle,
-                color = SapphireCyan,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "${strings.updaterCurrentVersionPrefix} v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                color = TextSecondary,
-                fontSize = 13.sp
-            )
-
-            if (!updateStatusMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = updateStatusMessage,
-                    color = if (availableRelease != null) SapphireSuccess else TextPrimary,
+                    text = strings.updaterCardTitle,
+                    color = SapphireCyan,
                     fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})",
+                    color = TextSecondary,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            if (availableRelease != null) {
+            if (!updateStatusMessage.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "${strings.updaterAvailablePrefix} v${availableRelease.latestVersion}",
-                    color = SapphireCyan,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    text = updateStatusMessage,
+                    color = if (availableRelease != null) SapphireSuccess else TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
-                if (availableRelease.releaseNotes.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = availableRelease.releaseNotes,
-                        color = TextSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                }
+            }
+
+            if (availableRelease != null && availableRelease.releaseNotes.isNotBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = availableRelease.releaseNotes,
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
             }
 
             if (downloadState.phase == DownloadPhase.DOWNLOADING) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "${strings.updaterDownloadingPrefix} v${downloadState.targetVersion}... ${downloadState.progressPercent}%",
                     color = SapphireCyan,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 LinearProgressIndicator(
                     progress = { (downloadState.progressPercent / 100f).coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
                     color = SapphireElectric,
-                    trackColor = Color(0xFF1E293B)
+                    trackColor = Color(0xFF17233B)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = strings.updaterScreenOffNote,
                     color = TextSecondary,
-                    fontSize = 12.sp
+                    fontSize = 11.sp
                 )
             } else if (downloadState.phase == DownloadPhase.FAILED && !downloadState.errorMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = downloadState.errorMessage,
                     color = SapphireDanger,
-                    fontSize = 13.sp
+                    fontSize = 12.sp
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             GlossyPrimaryButton(
                 text = if (isCheckingUpdate) strings.updaterChecking else strings.updaterCheckBtn,
                 icon = Icons.Rounded.Refresh,
+                height = 48.dp,
                 onClick = { if (!isCheckingUpdate) onCheckUpdate() },
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (availableRelease != null && downloadState.phase != DownloadPhase.DOWNLOADING) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 GlossyPrimaryButton(
                     text = "${strings.updaterDownloadBtn} v${availableRelease.latestVersion}",
                     icon = Icons.Rounded.Download,
+                    height = 48.dp,
                     onClick = { onDownloadUpdate(availableRelease) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
             if (savedApkName != null && downloadState.phase != DownloadPhase.DOWNLOADING) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 GlossySecondaryButton(
-                    text = "${strings.updaterInstallSavedBtn} ($savedApkName)",
+                    text = strings.updaterInstallSavedBtn,
                     icon = Icons.Rounded.SystemUpdate,
+                    height = 46.dp,
                     onClick = onInstallSavedApk,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        // 2. Keselamatan & Biometrik Dwi-Mod
+        // 2. Keselamatan & Biometrik
         FrostedGlassCard {
             Text(
                 text = strings.settingsSecurityTitle,
                 color = SapphireCyan,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -225,13 +226,13 @@ fun SettingsScreen(
                     Text(
                         text = strings.settingsBiometricLabel,
                         color = TextPrimary,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = strings.settingsBiometricDesc,
                         color = TextSecondary,
-                        fontSize = 13.sp
+                        fontSize = 12.sp
                     )
                 }
                 Switch(
@@ -239,23 +240,25 @@ fun SettingsScreen(
                     onCheckedChange = onBiometricToggle,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = SapphireElectric
+                        checkedTrackColor = SapphireElectric,
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedTrackColor = Color(0xFF17233B)
                     )
                 )
             }
 
             if (biometricEnabled) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = strings.settingsBioModeTitle,
                     color = TextSecondary,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     GlossyToggleButton(
                         label = strings.settingsBioModeStrong,
@@ -271,26 +274,28 @@ fun SettingsScreen(
                     )
                 }
                 if (biometricFastMode) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = strings.settingsBioModeFastNote,
                         color = SapphireWarning,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = SapphireBorder
+            )
 
-            // Pemasa Auto-Lock
             Text(
                 text = strings.settingsAutoLockTitle,
                 color = TextSecondary,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -315,16 +320,15 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Pemasa Auto-Padam Clipboard
             Text(
                 text = strings.settingsClipTimerTitle,
                 color = TextSecondary,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -349,7 +353,10 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = SapphireBorder
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -360,13 +367,13 @@ fun SettingsScreen(
                     Text(
                         text = strings.settingsScreenShield,
                         color = TextPrimary,
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = strings.settingsScreenShieldDesc,
                         color = TextSecondary,
-                        fontSize = 13.sp
+                        fontSize = 12.sp
                     )
                 }
                 Switch(
@@ -374,12 +381,14 @@ fun SettingsScreen(
                     onCheckedChange = onFlagSecureToggle,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = SapphireElectric
+                        checkedTrackColor = SapphireElectric,
+                        uncheckedThumbColor = TextSecondary,
+                        uncheckedTrackColor = Color(0xFF17233B)
                     )
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -388,33 +397,36 @@ fun SettingsScreen(
                 GlossySecondaryButton(
                     text = strings.settingsChangeMasterBtn,
                     icon = Icons.Rounded.Key,
+                    height = 48.dp,
                     onClick = { showChangePinDialog = true },
                     modifier = Modifier.weight(1f)
                 )
                 GlossyPrimaryButton(
                     text = strings.settingsLockNowBtn,
                     icon = Icons.Rounded.Lock,
+                    height = 48.dp,
                     onClick = onLockNow,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // 3. Sandaran Vault Berenkripsi (.vault)
+        // 3. Sandaran Vault (.vault)
         FrostedGlassCard {
             Text(
                 text = strings.settingsBackupTitle,
                 color = SapphireCyan,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = strings.settingsBackupDesc,
                 color = TextSecondary,
-                fontSize = 13.sp
+                fontSize = 12.sp,
+                lineHeight = 17.sp
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -422,12 +434,14 @@ fun SettingsScreen(
                 GlossyPrimaryButton(
                     text = strings.btnExportVault,
                     icon = Icons.Rounded.Upload,
+                    height = 48.dp,
                     onClick = { showExportDialog = true },
                     modifier = Modifier.weight(1f)
                 )
                 GlossySecondaryButton(
                     text = strings.btnImportVault,
                     icon = Icons.Rounded.Download,
+                    height = 48.dp,
                     onClick = onRequestImportVault,
                     modifier = Modifier.weight(1f)
                 )
@@ -439,16 +453,16 @@ fun SettingsScreen(
             Text(
                 text = strings.settingsLanguage,
                 color = SapphireCyan,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 GlossyToggleButton(
-                    label = "Bahasa Melayu",
+                    label = "Melayu",
                     checked = language == AppLanguage.BM,
                     onToggle = { onLanguageChange(AppLanguage.BM) },
                     modifier = Modifier.weight(1f)
@@ -462,52 +476,56 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Zon Kecemasan
-        FrostedGlassCard {
+        // 5. Zon Kecemasan (Kaca Merah Gelap Elegan)
+        FrostedGlassCard(borderColor = Color(0x44F43F5E)) {
             Text(
                 text = strings.settingsDangerZone,
                 color = SapphireDanger,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             GlossyPrimaryButton(
                 text = strings.settingsWipeAllBtn,
                 icon = Icons.Rounded.Delete,
+                height = 48.dp,
                 isDanger = true,
                 onClick = { showWipeDialog = true },
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
-        // 6. Status Privasi & Tentang
+        // 6. Tentang Sifir
         FrostedGlassCard {
             Text(
                 text = strings.settingsRoadmapTitle,
                 color = SapphireCyan,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = strings.settingsRoadmapDesc,
-                color = TextSecondary,
-                fontSize = 14.sp
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = strings.settingsPrivacyBadge,
-                color = SapphireSuccess,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
+                text = strings.settingsRoadmapDesc,
+                color = TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 17.sp
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = strings.settingsPrivacyBadge,
+                color = SapphireSuccess,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
                 text = "Sifir v${BuildConfig.VERSION_NAME} • Musa Bin Sarudin (MuzRC)",
                 color = TextSecondary,
-                fontSize = 12.sp
+                fontSize = 11.sp
             )
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
     }
 
     if (showExportDialog) {

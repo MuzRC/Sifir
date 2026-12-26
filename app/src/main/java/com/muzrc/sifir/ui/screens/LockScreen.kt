@@ -1,6 +1,7 @@
 package com.muzrc.sifir.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +54,7 @@ import com.muzrc.sifir.ui.components.FrostedGlassCard
 import com.muzrc.sifir.ui.components.GlossyPrimaryButton
 import com.muzrc.sifir.ui.components.GlossySecondaryButton
 import com.muzrc.sifir.ui.theme.SapphireBg
+import com.muzrc.sifir.ui.theme.SapphireBgGlow
 import com.muzrc.sifir.ui.theme.SapphireBorder
 import com.muzrc.sifir.ui.theme.SapphireCyan
 import com.muzrc.sifir.ui.theme.SapphireDanger
@@ -79,7 +82,6 @@ fun LockScreen(
     var errorMsg by remember(externalError) { mutableStateOf(externalError) }
     var lockoutSeconds by remember { mutableLongStateOf(initialLockoutSeconds) }
 
-    // Auto-naikkan prompt Biometrik (Cap Jari / Muka) sebaik skrin kunci dibuka
     LaunchedEffect(isSetupMode, biometricAvailable) {
         if (!isSetupMode && biometricAvailable && lockoutSeconds <= 0L) {
             delay(250)
@@ -87,7 +89,6 @@ fun LockScreen(
         }
     }
 
-    // Kiraan undur sekatan brute-force
     LaunchedEffect(lockoutSeconds) {
         if (lockoutSeconds > 0L) {
             delay(1000)
@@ -98,7 +99,9 @@ fun LockScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SapphireBg)
+            .background(
+                Brush.verticalGradient(listOf(SapphireBgGlow, SapphireBg, SapphireBg))
+            )
             .statusBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -106,28 +109,33 @@ fun LockScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // Ikon Perisai / Mangga Glossy
         Box(
             modifier = Modifier
-                .size(88.dp)
+                .size(82.dp)
+                .shadow(16.dp, CircleShape, ambientColor = SapphireElectric, spotColor = SapphireElectric)
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(SapphireElectric, SapphireDeep))),
+                .background(Brush.verticalGradient(listOf(SapphireElectric, SapphireDeep)))
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x3338BDF8))),
+                    shape = CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = if (isSetupMode) Icons.Rounded.Shield else Icons.Rounded.Lock,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(44.dp)
+                modifier = Modifier.size(38.dp)
             )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Text(
             text = if (isSetupMode) strings.setupTitle else strings.unlockTitle,
             color = TextPrimary,
-            fontSize = 24.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center
         )
@@ -135,11 +143,11 @@ fun LockScreen(
         Text(
             text = if (isSetupMode) strings.setupSubtitle else strings.unlockSubtitle,
             color = TextSecondary,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
         FrostedGlassCard(modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
@@ -148,7 +156,7 @@ fun LockScreen(
                     pinInput = it
                     errorMsg = null
                 },
-                label = { Text(strings.masterPinLabel, fontSize = 13.sp) },
+                label = { Text(strings.masterPinLabel, fontSize = 12.sp) },
                 singleLine = true,
                 visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
@@ -161,60 +169,60 @@ fun LockScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(13.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = SapphireCyan,
                     unfocusedBorderColor = SapphireBorder,
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = Color(0x88060B18),
-                    unfocusedContainerColor = Color(0x88060B18)
+                    focusedContainerColor = Color(0x99050814),
+                    unfocusedContainerColor = Color(0x99050814)
                 )
             )
 
             if (isSetupMode) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = confirmInput,
                     onValueChange = {
                         confirmInput = it
                         errorMsg = null
                     },
-                    label = { Text(strings.confirmMasterPinLabel, fontSize = 13.sp) },
+                    label = { Text(strings.confirmMasterPinLabel, fontSize = 12.sp) },
                     singleLine = true,
                     visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(13.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = SapphireCyan,
                         unfocusedBorderColor = SapphireBorder,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        focusedContainerColor = Color(0x88060B18),
-                        unfocusedContainerColor = Color(0x88060B18)
+                        focusedContainerColor = Color(0x99050814),
+                        unfocusedContainerColor = Color(0x99050814)
                     )
                 )
             }
 
             if (lockoutSeconds > 0L) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "${strings.errLockedOutPrefix} ${lockoutSeconds}s",
                     color = SapphireDanger,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
             } else if (!errorMsg.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = errorMsg ?: "",
                     color = SapphireDanger,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             if (isSetupMode) {
                 GlossyPrimaryButton(
@@ -232,12 +240,12 @@ fun LockScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = strings.setupZeroKnowledgeNote,
                     color = SapphireWarning,
                     fontSize = 12.sp,
-                    lineHeight = 17.sp
+                    lineHeight = 16.sp
                 )
             } else {
                 GlossyPrimaryButton(
@@ -266,7 +274,7 @@ fun LockScreen(
                 )
 
                 if (biometricAvailable) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     GlossySecondaryButton(
                         text = strings.btnUnlockBiometric,
                         icon = Icons.Rounded.Fingerprint,

@@ -75,7 +75,9 @@ import com.muzrc.sifir.ui.screens.GeneratorScreen
 import com.muzrc.sifir.ui.screens.LockScreen
 import com.muzrc.sifir.ui.screens.SettingsScreen
 import com.muzrc.sifir.ui.screens.VaultScreen
+import com.muzrc.sifir.ui.theme.GlassTopRim
 import com.muzrc.sifir.ui.theme.SapphireBg
+import com.muzrc.sifir.ui.theme.SapphireBgGlow
 import com.muzrc.sifir.ui.theme.SapphireBorder
 import com.muzrc.sifir.ui.theme.SapphireCyan
 import com.muzrc.sifir.ui.theme.SapphireDanger
@@ -152,11 +154,9 @@ private fun SifirAppRoot(
     var vaultItems by remember { mutableStateOf<List<VaultItem>>(sessionManager.getItems()) }
     var lockExternalError by remember { mutableStateOf<String?>(null) }
 
-    // State Eksport & Import .vault
     var pendingExportPassword by remember { mutableStateOf<String?>(null) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
 
-    // State In-App Updater (Fasa 4)
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var availableRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
     var updateStatusMessage by remember { mutableStateOf<String?>(null) }
@@ -171,7 +171,6 @@ private fun SifirAppRoot(
         scope.launch { snackbarHostState.showSnackbar(msg) }
     }
 
-    // Kemaskini senarai APK tersimpan & sahkan auto-install satu kali bila muat turun selesai
     LaunchedEffect(downloadState.phase, downloadState.savedApkPath) {
         if (downloadState.phase == DownloadPhase.COMPLETED) {
             savedApkFile = UpdateManager.findLatestSavedApk(activity)
@@ -186,7 +185,6 @@ private fun SifirAppRoot(
         }
     }
 
-    // Mohon izin notifikasi (Android 13+) untuk clipboard timer & kemajuan muat turun APK
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
@@ -203,7 +201,6 @@ private fun SifirAppRoot(
         }
     }
 
-    // Pemantau Auto-Lock (ProcessLifecycleOwner + elapsedRealtime + ACTION_SCREEN_OFF)
     DisposableEffect(Unit) {
         val manager = AutoLockManager(
             context = activity.applicationContext,
@@ -404,193 +401,207 @@ private fun SifirAppRoot(
         return
     }
 
-    Scaffold(
-        containerColor = SapphireBg,
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SapphireBg)
-                    .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = strings.appName,
-                    color = TextPrimary,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.sp
-                )
-                Box(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(listOf(SapphireBgGlow, SapphireBg, SapphireBg))
+            )
+    ) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            topBar = {
+                Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF111C33))
-                        .border(1.dp, SapphireBorder, RoundedCornerShape(12.dp))
-                        .clickable {
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = strings.appName,
+                        color = TextPrimary,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xBB0D1629))
+                            .border(1.dp, SapphireBorder, RoundedCornerShape(12.dp))
+                            .clickable {
+                                sessionManager.lock()
+                                vaultItems = emptyList()
+                                isUnlocked = false
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = SapphireCyan,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "AES-256",
+                            color = SapphireCyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            },
+            bottomBar = {
+                FloatingGlassNavBar(
+                    selectedTab = selectedTab,
+                    labels = listOf(strings.tabGenerate, strings.tabVault, strings.tabSettings),
+                    icons = listOf(Icons.Rounded.Key, Icons.Rounded.Lock, Icons.Rounded.Settings),
+                    onSelect = { selectedTab = it }
+                )
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (selectedTab) {
+                    0 -> GeneratorScreen(
+                        strings = strings,
+                        onCopyAndSave = { item ->
+                            vaultItems = sessionManager.upsertItem(item)
+                            copySecretWithTimer(item.password, strings.copiedAndSavedMsg)
+                        }
+                    )
+
+                    1 -> VaultScreen(
+                        strings = strings,
+                        items = vaultItems,
+                        flagSecureEnabled = flagSecureEnabled,
+                        onCopyPassword = { secret ->
+                            copySecretWithTimer(secret, strings.copiedOnlyMsg)
+                        },
+                        onUpsertItem = { item ->
+                            vaultItems = sessionManager.upsertItem(item)
+                            showToast(strings.savedMsg)
+                        },
+                        onDeleteItem = { id ->
+                            vaultItems = sessionManager.deleteItem(id)
+                            showToast(strings.deletedMsg)
+                        }
+                    )
+
+                    2 -> SettingsScreen(
+                        strings = strings,
+                        language = language,
+                        onLanguageChange = { newLang ->
+                            language = newLang
+                            sessionManager.prefs.language = newLang
+                        },
+                        flagSecureEnabled = flagSecureEnabled,
+                        onFlagSecureToggle = { enabled ->
+                            flagSecureEnabled = enabled
+                            onFlagSecureChanged(enabled)
+                        },
+                        biometricEnabled = biometricEnabled,
+                        biometricFastMode = biometricFastMode,
+                        onBiometricToggle = { enable ->
+                            if (enable) {
+                                enrollBiometric(fastMode = biometricFastMode)
+                            } else {
+                                sessionManager.disableBiometrics()
+                                biometricEnabled = false
+                                showToast(strings.bioDisabledMsg)
+                            }
+                        },
+                        onBiometricModeSelect = { fast ->
+                            if (fast != biometricFastMode || !biometricEnabled) {
+                                enrollBiometric(fastMode = fast)
+                            }
+                        },
+                        autoLockSeconds = autoLockSeconds,
+                        onAutoLockChange = { sec ->
+                            autoLockSeconds = sec
+                            sessionManager.prefs.autoLockSeconds = sec
+                        },
+                        clipboardClearSeconds = clipboardClearSeconds,
+                        onClipboardClearChange = { sec ->
+                            clipboardClearSeconds = sec
+                            sessionManager.prefs.clipboardClearSeconds = sec
+                        },
+                        onRequestExportVault = { backupPassword ->
+                            pendingExportPassword = backupPassword
+                            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                            exportLauncher.launch("Sifir_Vault_$stamp.vault")
+                        },
+                        onRequestImportVault = {
+                            importLauncher.launch(arrayOf("*/*"))
+                        },
+                        onChangeMasterPin = { current, newPin ->
+                            val ok = sessionManager.changeMasterSecret(current, newPin)
+                            if (ok) showToast(strings.masterChangedMsg)
+                            ok
+                        },
+                        onLockNow = {
                             sessionManager.lock()
                             vaultItems = emptyList()
                             isUnlocked = false
+                        },
+                        onWipeAllData = {
+                            ClipboardSecurityManager.clearNow(activity)
+                            sessionManager.wipeAllData()
+                            vaultItems = emptyList()
+                            biometricEnabled = false
+                            biometricFastMode = false
+                            isSetupComplete = false
+                            isUnlocked = false
+                        },
+                        isCheckingUpdate = isCheckingUpdate,
+                        availableRelease = availableRelease,
+                        updateStatusMessage = updateStatusMessage,
+                        downloadState = downloadState,
+                        savedApkName = savedApkFile?.name,
+                        onCheckUpdate = {
+                            isCheckingUpdate = true
+                            updateStatusMessage = null
+                            scope.launch {
+                                when (val result = UpdateManager.checkForUpdate()) {
+                                    is UpdateCheckResult.UpdateAvailable -> {
+                                        availableRelease = result.release
+                                        updateStatusMessage = "${strings.updaterAvailablePrefix} v${result.release.latestVersion}"
+                                    }
+                                    is UpdateCheckResult.UpToDate -> {
+                                        availableRelease = null
+                                        updateStatusMessage = strings.updaterUpToDateMsg
+                                    }
+                                    is UpdateCheckResult.Error -> {
+                                        updateStatusMessage = "${strings.updaterCheckErrorPrefix} ${result.message}"
+                                    }
+                                }
+                                savedApkFile = UpdateManager.findLatestSavedApk(activity)
+                                isCheckingUpdate = false
+                            }
+                        },
+                        onDownloadUpdate = { release ->
+                            ApkDownloadService.startDownload(activity, release)
+                        },
+                        onInstallSavedApk = {
+                            val file = UpdateManager.findLatestSavedApk(activity)
+                            savedApkFile = file
+                            if (file != null) {
+                                val status = ApkInstaller.installApk(activity, file)
+                                if (status == InstallLaunchStatus.NEED_PERMISSION) {
+                                    showToast(strings.updaterNeedInstallPermMsg)
+                                }
+                            }
                         }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = "AES-256 • LOCK",
-                        color = SapphireCyan,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
                     )
                 }
-            }
-        },
-        bottomBar = {
-            FloatingGlassNavBar(
-                selectedTab = selectedTab,
-                labels = listOf(strings.tabGenerate, strings.tabVault, strings.tabSettings),
-                icons = listOf(Icons.Rounded.Key, Icons.Rounded.Lock, Icons.Rounded.Settings),
-                onSelect = { selectedTab = it }
-            )
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(SapphireBg)
-        ) {
-            when (selectedTab) {
-                0 -> GeneratorScreen(
-                    strings = strings,
-                    onCopyAndSave = { item ->
-                        vaultItems = sessionManager.upsertItem(item)
-                        copySecretWithTimer(item.password, strings.copiedAndSavedMsg)
-                    }
-                )
-
-                1 -> VaultScreen(
-                    strings = strings,
-                    items = vaultItems,
-                    flagSecureEnabled = flagSecureEnabled,
-                    onCopyPassword = { secret ->
-                        copySecretWithTimer(secret, strings.copiedOnlyMsg)
-                    },
-                    onUpsertItem = { item ->
-                        vaultItems = sessionManager.upsertItem(item)
-                        showToast(strings.savedMsg)
-                    },
-                    onDeleteItem = { id ->
-                        vaultItems = sessionManager.deleteItem(id)
-                        showToast(strings.deletedMsg)
-                    }
-                )
-
-                2 -> SettingsScreen(
-                    strings = strings,
-                    language = language,
-                    onLanguageChange = { newLang ->
-                        language = newLang
-                        sessionManager.prefs.language = newLang
-                    },
-                    flagSecureEnabled = flagSecureEnabled,
-                    onFlagSecureToggle = { enabled ->
-                        flagSecureEnabled = enabled
-                        onFlagSecureChanged(enabled)
-                    },
-                    biometricEnabled = biometricEnabled,
-                    biometricFastMode = biometricFastMode,
-                    onBiometricToggle = { enable ->
-                        if (enable) {
-                            enrollBiometric(fastMode = biometricFastMode)
-                        } else {
-                            sessionManager.disableBiometrics()
-                            biometricEnabled = false
-                            showToast(strings.bioDisabledMsg)
-                        }
-                    },
-                    onBiometricModeSelect = { fast ->
-                        if (fast != biometricFastMode || !biometricEnabled) {
-                            enrollBiometric(fastMode = fast)
-                        }
-                    },
-                    autoLockSeconds = autoLockSeconds,
-                    onAutoLockChange = { sec ->
-                        autoLockSeconds = sec
-                        sessionManager.prefs.autoLockSeconds = sec
-                    },
-                    clipboardClearSeconds = clipboardClearSeconds,
-                    onClipboardClearChange = { sec ->
-                        clipboardClearSeconds = sec
-                        sessionManager.prefs.clipboardClearSeconds = sec
-                    },
-                    onRequestExportVault = { backupPassword ->
-                        pendingExportPassword = backupPassword
-                        val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
-                        exportLauncher.launch("Sifir_Vault_$stamp.vault")
-                    },
-                    onRequestImportVault = {
-                        importLauncher.launch(arrayOf("*/*"))
-                    },
-                    onChangeMasterPin = { current, newPin ->
-                        val ok = sessionManager.changeMasterSecret(current, newPin)
-                        if (ok) showToast(strings.masterChangedMsg)
-                        ok
-                    },
-                    onLockNow = {
-                        sessionManager.lock()
-                        vaultItems = emptyList()
-                        isUnlocked = false
-                    },
-                    onWipeAllData = {
-                        ClipboardSecurityManager.clearNow(activity)
-                        sessionManager.wipeAllData()
-                        vaultItems = emptyList()
-                        biometricEnabled = false
-                        biometricFastMode = false
-                        isSetupComplete = false
-                        isUnlocked = false
-                    },
-                    isCheckingUpdate = isCheckingUpdate,
-                    availableRelease = availableRelease,
-                    updateStatusMessage = updateStatusMessage,
-                    downloadState = downloadState,
-                    savedApkName = savedApkFile?.name,
-                    onCheckUpdate = {
-                        isCheckingUpdate = true
-                        updateStatusMessage = null
-                        scope.launch {
-                            when (val result = UpdateManager.checkForUpdate()) {
-                                is UpdateCheckResult.UpdateAvailable -> {
-                                    availableRelease = result.release
-                                    updateStatusMessage = "${strings.updaterAvailablePrefix} v${result.release.latestVersion}"
-                                }
-                                is UpdateCheckResult.UpToDate -> {
-                                    availableRelease = null
-                                    updateStatusMessage = strings.updaterUpToDateMsg
-                                }
-                                is UpdateCheckResult.Error -> {
-                                    updateStatusMessage = "${strings.updaterCheckErrorPrefix} ${result.message}"
-                                }
-                            }
-                            savedApkFile = UpdateManager.findLatestSavedApk(activity)
-                            isCheckingUpdate = false
-                        }
-                    },
-                    onDownloadUpdate = { release ->
-                        ApkDownloadService.startDownload(activity, release)
-                    },
-                    onInstallSavedApk = {
-                        val file = UpdateManager.findLatestSavedApk(activity)
-                        savedApkFile = file
-                        if (file != null) {
-                            val status = ApkInstaller.installApk(activity, file)
-                            if (status == InstallLaunchStatus.NEED_PERMISSION) {
-                                showToast(strings.updaterNeedInstallPermMsg)
-                            }
-                        }
-                    }
-                )
             }
         }
     }
@@ -615,18 +626,23 @@ private fun SifirAppRoot(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    GlossyToggleButton(
-                        label = strings.importModeMerge,
-                        checked = !replaceAll,
-                        onToggle = { replaceAll = false },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    GlossyToggleButton(
-                        label = strings.importModeReplace,
-                        checked = replaceAll,
-                        onToggle = { replaceAll = true },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        GlossyToggleButton(
+                            label = strings.importModeMerge,
+                            checked = !replaceAll,
+                            onToggle = { replaceAll = false },
+                            modifier = Modifier.weight(1f)
+                        )
+                        GlossyToggleButton(
+                            label = strings.importModeReplace,
+                            checked = replaceAll,
+                            onToggle = { replaceAll = true },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     if (importError != null) {
                         Text(text = importError ?: "", color = SapphireDanger, fontSize = 13.sp)
                     }
@@ -672,32 +688,41 @@ private fun FloatingGlassNavBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(
-                    Brush.verticalGradient(listOf(Color(0xEE162544), Color(0xEE0B1325)))
+                    Brush.verticalGradient(listOf(Color(0xEE111B30), Color(0xEE080E1D)))
                 )
-                .border(1.dp, SapphireBorder, RoundedCornerShape(26.dp))
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(listOf(GlassTopRim, SapphireBorder)),
+                    shape = RoundedCornerShape(22.dp)
+                )
+                .padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             labels.forEachIndexed { index, label ->
                 val active = selectedTab == index
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(17.dp))
                         .background(
                             if (active) {
                                 Brush.verticalGradient(listOf(SapphireElectric, SapphireDeep))
                             } else {
                                 Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                             }
+                        )
+                        .border(
+                            width = if (active) 1.dp else 0.dp,
+                            color = if (active) Color(0x66BAE6FD) else Color.Transparent,
+                            shape = RoundedCornerShape(17.dp)
                         )
                         .clickable { onSelect(index) },
                     verticalAlignment = Alignment.CenterVertically,
@@ -707,15 +732,16 @@ private fun FloatingGlassNavBar(
                         imageVector = icons[index],
                         contentDescription = label,
                         tint = if (active) Color.White else TextSecondary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     if (active) {
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
                             text = label,
                             color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
                     }
                 }

@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,7 +34,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -53,12 +53,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muzrc.sifir.i18n.SifirStrings
 import com.muzrc.sifir.model.VaultCategory
 import com.muzrc.sifir.model.VaultItem
 import com.muzrc.sifir.ui.components.FrostedGlassCard
+import com.muzrc.sifir.ui.components.GlossyFab
 import com.muzrc.sifir.ui.components.GlossyPrimaryButton
 import com.muzrc.sifir.ui.components.GlossySecondaryButton
 import com.muzrc.sifir.ui.components.OfflineQrCodeDialog
@@ -114,24 +117,24 @@ fun VaultScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text(strings.searchPlaceholder, color = TextSecondary, fontSize = 15.sp) },
+                placeholder = { Text(strings.searchPlaceholder, color = TextSecondary, fontSize = 14.sp) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = SapphireCyan) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(15.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = SapphireCyan,
                     unfocusedBorderColor = SapphireBorder,
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = Color(0xBB111C33),
-                    unfocusedContainerColor = Color(0xBB111C33)
+                    focusedContainerColor = Color(0xCC0D1629),
+                    unfocusedContainerColor = Color(0xCC0D1629)
                 )
             )
 
@@ -139,7 +142,7 @@ fun VaultScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 CategoryFilterPill(
                     text = strings.allCategories,
@@ -160,27 +163,30 @@ fun VaultScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 24.dp),
+                            .padding(vertical = 26.dp, horizontal = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
                             tint = SapphireCyan,
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.size(42.dp)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = strings.emptyVaultTitle,
                             color = TextPrimary,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = strings.emptyVaultSubtitle,
                             color = TextSecondary,
-                            fontSize = 14.sp
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -204,57 +210,54 @@ fun VaultScreen(
                                     Text(
                                         text = item.title,
                                         color = TextPrimary,
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     if (item.username.isNotBlank()) {
                                         Text(
                                             text = item.username,
                                             color = TextSecondary,
-                                            fontSize = 14.sp
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     Text(
                                         text = strings.categoryLabel(item.category),
                                         color = SapphireCyan,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
                                 GlossyPrimaryButton(
                                     text = strings.btnCopy,
                                     icon = Icons.Rounded.ContentCopy,
                                     onClick = { onCopyPassword(item.password) },
-                                    height = 48.dp,
-                                    modifier = Modifier.width(116.dp)
+                                    height = 44.dp,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.width(102.dp)
                                 )
                             }
                         }
                     }
-                    item { Spacer(modifier = Modifier.height(72.dp)) }
+                    item { Spacer(modifier = Modifier.height(74.dp)) }
                 }
             }
         }
 
-        // Butang Tambah Manual (+)
-        FloatingActionButton(
+        // Butang Tambah Manual (+) gaya Glossy seragam
+        GlossyFab(
+            icon = Icons.Rounded.Add,
+            contentDescription = strings.addManualTitle,
             onClick = { showAddDialog = true },
-            containerColor = SapphireElectric,
-            contentColor = Color.White,
-            shape = CircleShape,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 16.dp)
-                .size(60.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = strings.addManualTitle,
-                modifier = Modifier.size(30.dp)
-            )
-        }
+                .padding(end = 18.dp, bottom = 14.dp)
+        )
     }
 
     // BottomSheet Butiran Rekod
@@ -270,17 +273,17 @@ fun VaultScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = item.title,
                     color = TextPrimary,
-                    fontSize = 22.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold
                 )
                 if (item.username.isNotBlank()) {
-                    Text(text = item.username, color = TextSecondary, fontSize = 15.sp)
+                    Text(text = item.username, color = TextSecondary, fontSize = 14.sp)
                 }
                 Box(
                     modifier = Modifier
@@ -288,18 +291,18 @@ fun VaultScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .background(SapphireBg)
                         .border(1.dp, SapphireBorder, RoundedCornerShape(14.dp))
-                        .padding(16.dp)
+                        .padding(14.dp)
                 ) {
                     Text(
                         text = if (reveal) item.password else "••••••••••••",
                         color = TextPrimary,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 if (item.notes.isNotBlank()) {
-                    Text(text = item.notes, color = TextSecondary, fontSize = 14.sp)
+                    Text(text = item.notes, color = TextSecondary, fontSize = 13.sp)
                 }
 
                 Row(
@@ -374,12 +377,11 @@ fun VaultScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
             }
         }
     }
 
-    // Dialog Kod QR Offline (RAM Sahaja + FLAG_SECURE + Auto-Tutup 45s)
     qrItem?.let { item ->
         OfflineQrCodeDialog(
             title = item.title,
@@ -390,7 +392,6 @@ fun VaultScreen(
         )
     }
 
-    // Dialog Pengesahan Padam
     pendingDeleteId?.let { idToDelete ->
         AlertDialog(
             onDismissRequest = { pendingDeleteId = null },
@@ -413,7 +414,6 @@ fun VaultScreen(
         )
     }
 
-    // Dialog Tambah Manual / Edit
     if (showAddDialog || editorItem != null) {
         VaultItemEditorDialog(
             strings = strings,
@@ -431,6 +431,7 @@ fun VaultScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VaultItemEditorDialog(
     strings: SifirStrings,
@@ -468,6 +469,7 @@ private fun VaultItemEditorDialog(
                     label = { Text(strings.whereUsedLabel, fontSize = 12.sp) },
                     isError = showError && title.isBlank(),
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -476,6 +478,7 @@ private fun VaultItemEditorDialog(
                     label = { Text(strings.passwordFieldLabel, fontSize = 12.sp) },
                     isError = showError && password.isBlank(),
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -483,13 +486,14 @@ private fun VaultItemEditorDialog(
                     onValueChange = { username = it },
                     label = { Text(strings.usernameLabel, fontSize = 12.sp) },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                // FlowRow kemas: tiada cip kategori terpotong di tepi dialog
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     VaultCategory.entries.forEach { cat ->
                         CategoryFilterPill(
@@ -504,6 +508,7 @@ private fun VaultItemEditorDialog(
                     onValueChange = { notes = it },
                     label = { Text(strings.notesLabel, fontSize = 12.sp) },
                     maxLines = 2,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -545,27 +550,28 @@ private fun CategoryFilterPill(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(11.dp))
             .background(
                 if (selected) {
                     Brush.verticalGradient(listOf(SapphireElectric, SapphireDeep))
                 } else {
-                    Brush.verticalGradient(listOf(Color(0xFF15223B), Color(0xFF0C1528)))
+                    Brush.verticalGradient(listOf(Color(0xFF111B30), Color(0xFF090F1E)))
                 }
             )
             .border(
                 width = 1.dp,
-                color = if (selected) Color(0x88FFFFFF) else SapphireBorder,
-                shape = RoundedCornerShape(14.dp)
+                color = if (selected) Color(0x77BAE6FD) else SapphireBorder,
+                shape = RoundedCornerShape(11.dp)
             )
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 9.dp)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
     ) {
         Text(
             text = text,
             color = if (selected) Color.White else TextSecondary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
         )
     }
 }

@@ -6,10 +6,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,8 +28,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -63,10 +63,10 @@ import com.muzrc.sifir.ui.components.FrostedGlassCard
 import com.muzrc.sifir.ui.components.GlossyPrimaryButton
 import com.muzrc.sifir.ui.components.GlossySecondaryButton
 import com.muzrc.sifir.ui.components.GlossyToggleButton
+import com.muzrc.sifir.ui.components.SleekSlider
 import com.muzrc.sifir.ui.theme.CharLetterColor
 import com.muzrc.sifir.ui.theme.CharNumberColor
 import com.muzrc.sifir.ui.theme.CharSymbolColor
-import com.muzrc.sifir.ui.theme.SapphireBg
 import com.muzrc.sifir.ui.theme.SapphireBorder
 import com.muzrc.sifir.ui.theme.SapphireCyan
 import com.muzrc.sifir.ui.theme.SapphireDanger
@@ -80,6 +80,7 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GeneratorScreen(
     strings: SifirStrings,
@@ -104,8 +105,8 @@ fun GeneratorScreen(
 
     val triggerShake: () -> Unit = {
         scope.launch {
-            listOf(-18f, 18f, -12f, 12f, -6f, 6f, 0f).forEach { target ->
-                shakeOffset.animateTo(target, animationSpec = tween(durationMillis = 38))
+            listOf(-16f, 16f, -10f, 10f, -5f, 5f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, animationSpec = tween(durationMillis = 36))
             }
         }
     }
@@ -114,21 +115,37 @@ fun GeneratorScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        // 1. Kotak Wajib Nama Tempat Guna
+        // 1. Kotak Wajib Nama Tempat Guna (Padat & Kemas)
         FrostedGlassCard(
             modifier = Modifier.offset { IntOffset(shakeOffset.value.roundToInt(), 0) },
-            borderColor = if (titleError) SapphireDanger else SapphireBorder
+            borderColor = if (titleError) SapphireDanger else SapphireBorder,
+            contentPadding = PaddingValues(13.dp)
         ) {
-            Text(
-                text = strings.whereUsedLabel,
-                color = if (titleError) SapphireDanger else SapphireCyan,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = strings.whereUsedLabel,
+                    color = if (titleError) SapphireDanger else SapphireCyan,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (showOptional) strings.hideOptionalDetails else strings.addOptionalDetails,
+                    color = SapphireCyan,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { showOptional = !showOptional }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(7.dp))
+
             OutlinedTextField(
                 value = accountTitle,
                 onValueChange = {
@@ -139,91 +156,86 @@ fun GeneratorScreen(
                     Text(
                         text = strings.whereUsedPlaceholder,
                         color = TextSecondary,
-                        fontSize = 15.sp
+                        fontSize = 14.sp,
+                        maxLines = 1
                     )
                 },
                 singleLine = true,
                 isError = titleError,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(13.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = SapphireCyan,
                     unfocusedBorderColor = SapphireBorder,
                     errorBorderColor = SapphireDanger,
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary,
-                    focusedContainerColor = Color(0x88060B18),
-                    unfocusedContainerColor = Color(0x88060B18)
+                    focusedContainerColor = Color(0x99050814),
+                    unfocusedContainerColor = Color(0x99050814)
                 )
             )
+
             if (titleError) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = strings.whereUsedRequiredError,
                     color = SapphireDanger,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Cip kategori tersusun kemas tanpa terpotong tepi
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 VaultCategory.entries.forEach { cat ->
                     val active = selectedCategory == cat
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(
                                 if (active) {
                                     Brush.verticalGradient(listOf(SapphireElectric, SapphireDeep))
                                 } else {
-                                    Brush.verticalGradient(listOf(Color(0xFF15223B), Color(0xFF0C1528)))
+                                    Brush.verticalGradient(listOf(Color(0xFF111B30), Color(0xFF090F1E)))
                                 }
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (active) Color(0x88FFFFFF) else SapphireBorder,
-                                shape = RoundedCornerShape(14.dp)
+                                color = if (active) Color(0x77BAE6FD) else SapphireBorder,
+                                shape = RoundedCornerShape(10.dp)
                             )
                             .clickable { selectedCategory = cat }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 11.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = strings.categoryLabel(cat),
                             color = if (active) Color.White else TextSecondary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 12.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = if (showOptional) strings.hideOptionalDetails else strings.addOptionalDetails,
-                color = SapphireCyan,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable { showOptional = !showOptional }
-            )
-
             AnimatedVisibility(visible = showOptional) {
                 Column(
-                    modifier = Modifier.padding(top = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it },
-                        label = { Text(strings.usernameLabel, fontSize = 13.sp) },
+                        label = { Text(strings.usernameLabel, fontSize = 12.sp) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(13.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = SapphireCyan,
                             unfocusedBorderColor = SapphireBorder,
@@ -234,10 +246,10 @@ fun GeneratorScreen(
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        label = { Text(strings.notesLabel, fontSize = 13.sp) },
+                        label = { Text(strings.notesLabel, fontSize = 12.sp) },
                         maxLines = 2,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(13.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = SapphireCyan,
                             unfocusedBorderColor = SapphireBorder,
@@ -249,28 +261,29 @@ fun GeneratorScreen(
             }
         }
 
-        // 2. Kad Paparan Kata Laluan (Saiz Sederhana + Kod Warna)
-        FrostedGlassCard {
+        // 2. Kad Paparan Kata Laluan (Sederhana, Jelas & Berkod Warna)
+        FrostedGlassCard(contentPadding = PaddingValues(13.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xBB060B18))
-                    .border(1.dp, SapphireBorder, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(Color(0xCC050814))
+                    .border(1.dp, SapphireBorder, RoundedCornerShape(13.dp))
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = buildColoredPassword(generated.password),
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 19.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                    lineHeight = 26.sp
+                    letterSpacing = 1.1.sp,
+                    lineHeight = 24.sp,
+                    textAlign = TextAlign.Center
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             val (barColor, progress) = when (generated.strength) {
                 StrengthLevel.WEAK -> SapphireDanger to 0.25f
@@ -287,119 +300,96 @@ fun GeneratorScreen(
                 Text(
                     text = strings.strengthLabel(generated.strength),
                     color = barColor,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "${generated.entropyBits.roundToInt()} ${strings.bitsSuffix}",
                     color = TextSecondary,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
                 color = barColor,
-                trackColor = Color(0xFF1E293B)
+                trackColor = Color(0xFF17233B)
             )
         }
 
-        // 3. Mod Penjanaan & Kawalan Glossy
-        FrostedGlassCard {
+        // 3. Mod & Kawalan Penjanaan (SleekSlider + 4-Lajur 1 Baris Kemas)
+        FrostedGlassCard(contentPadding = PaddingValues(13.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 GeneratorMode.entries.forEach { mode ->
-                    val active = config.mode == mode
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (active) {
-                                    Brush.verticalGradient(listOf(SapphireElectric, SapphireDeep))
-                                } else {
-                                    Brush.verticalGradient(listOf(Color(0xFF15223B), Color(0xFF0C1528)))
-                                }
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (active) Color(0x99FFFFFF) else SapphireBorder,
-                                shape = RoundedCornerShape(16.dp)
-                            )
-                            .clickable { config = config.copy(mode = mode) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = strings.modeLabel(mode),
-                            color = if (active) Color.White else TextSecondary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                    GlossyToggleButton(
+                        label = strings.modeLabel(mode),
+                        checked = config.mode == mode,
+                        onToggle = { config = config.copy(mode = mode) },
+                        height = 42.dp,
+                        fontSize = 14.sp,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             when (config.mode) {
                 GeneratorMode.RANDOM -> {
                     SliderHeader(strings.lengthLabel, config.length)
-                    Slider(
-                        value = config.length.toFloat(),
-                        onValueChange = { config = config.copy(length = it.roundToInt()) },
-                        valueRange = 8f..64f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = SapphireCyan,
-                            activeTrackColor = SapphireElectric,
-                            inactiveTrackColor = Color(0xFF1E293B)
-                        )
+                    SleekSlider(
+                        value = config.length,
+                        min = 8,
+                        max = 64,
+                        onValueChange = { config = config.copy(length = it) }
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    // Grid 2x2 Butang Glossy Besar
+                    Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         GlossyToggleButton(
                             label = strings.upperLabel,
                             checked = config.includeUpper,
                             onToggle = { config = config.copy(includeUpper = !config.includeUpper) },
+                            height = 44.dp,
+                            fontSize = 14.sp,
                             modifier = Modifier.weight(1f)
                         )
                         GlossyToggleButton(
                             label = strings.lowerLabel,
                             checked = config.includeLower,
                             onToggle = { config = config.copy(includeLower = !config.includeLower) },
+                            height = 44.dp,
+                            fontSize = 14.sp,
                             modifier = Modifier.weight(1f)
                         )
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
                         GlossyToggleButton(
                             label = strings.numbersLabel,
                             checked = config.includeDigits,
                             onToggle = { config = config.copy(includeDigits = !config.includeDigits) },
+                            height = 44.dp,
+                            fontSize = 14.sp,
                             modifier = Modifier.weight(1f)
                         )
                         GlossyToggleButton(
                             label = strings.symbolsLabel,
                             checked = config.includeSymbols,
                             onToggle = { config = config.copy(includeSymbols = !config.includeSymbols) },
+                            height = 44.dp,
+                            fontSize = 14.sp,
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -409,13 +399,13 @@ fun GeneratorScreen(
                             Text(
                                 text = strings.excludeAmbiguousLabel,
                                 color = TextPrimary,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = strings.excludeAmbiguousDesc,
                                 color = TextSecondary,
-                                fontSize = 12.sp
+                                fontSize = 11.sp
                             )
                         }
                         Switch(
@@ -423,7 +413,9 @@ fun GeneratorScreen(
                             onCheckedChange = { config = config.copy(excludeAmbiguous = it) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = SapphireElectric
+                                checkedTrackColor = SapphireElectric,
+                                uncheckedThumbColor = TextSecondary,
+                                uncheckedTrackColor = Color(0xFF17233B)
                             )
                         )
                     }
@@ -431,50 +423,44 @@ fun GeneratorScreen(
 
                 GeneratorMode.PASSPHRASE -> {
                     SliderHeader(strings.wordsLabel, config.wordCount)
-                    Slider(
-                        value = config.wordCount.toFloat(),
-                        onValueChange = { config = config.copy(wordCount = it.roundToInt()) },
-                        valueRange = 3f..8f,
-                        steps = 4,
-                        colors = SliderDefaults.colors(
-                            thumbColor = SapphireCyan,
-                            activeTrackColor = SapphireElectric,
-                            inactiveTrackColor = Color(0xFF1E293B)
-                        )
+                    SleekSlider(
+                        value = config.wordCount,
+                        min = 3,
+                        max = 8,
+                        onValueChange = { config = config.copy(wordCount = it) }
                     )
                 }
 
                 GeneratorMode.PIN -> {
                     SliderHeader(strings.digitsLabel, config.pinLength)
-                    Slider(
-                        value = config.pinLength.toFloat(),
-                        onValueChange = { config = config.copy(pinLength = it.roundToInt()) },
-                        valueRange = 4f..12f,
-                        steps = 7,
-                        colors = SliderDefaults.colors(
-                            thumbColor = SapphireCyan,
-                            activeTrackColor = SapphireElectric,
-                            inactiveTrackColor = Color(0xFF1E293B)
-                        )
+                    SleekSlider(
+                        value = config.pinLength,
+                        min = 4,
+                        max = 12,
+                        onValueChange = { config = config.copy(pinLength = it) }
                     )
                 }
             }
         }
 
-        // 4. Butang Aksi Besar Glossy
+        // 4. Butang Aksi Utama Besar & Glossy
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             GlossySecondaryButton(
                 text = strings.btnRefresh,
                 icon = Icons.Rounded.Refresh,
+                height = 54.dp,
+                fontSize = 15.sp,
                 onClick = { generated = PasswordGenerator.generate(config) },
-                modifier = Modifier.weight(0.42f)
+                modifier = Modifier.weight(0.38f)
             )
             GlossyPrimaryButton(
                 text = strings.btnCopyAndSave,
                 icon = Icons.Rounded.ContentCopy,
+                height = 54.dp,
+                fontSize = 15.sp,
                 onClick = {
                     val trimmed = accountTitle.trim()
                     if (trimmed.isEmpty()) {
@@ -497,11 +483,11 @@ fun GeneratorScreen(
                         generated = PasswordGenerator.generate(config)
                     }
                 },
-                modifier = Modifier.weight(0.58f)
+                modifier = Modifier.weight(0.62f)
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(6.dp))
     }
 }
 
@@ -515,13 +501,13 @@ private fun SliderHeader(label: String, value: Int) {
         Text(
             text = label,
             color = TextPrimary,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold
         )
         Text(
             text = value.toString(),
             color = SapphireCyan,
-            fontSize = 22.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.ExtraBold
         )
     }
