@@ -7,7 +7,7 @@ Platform      : Android (Kotlin + Jetpack Compose + Material 3)
 JDK / Gradle  : Java 21 / Gradle 8.9 / AGP 8.7.2 / Kotlin 2.0.21
 SDK           : compileSdk 35 | targetSdk 35 | minSdk 26
 Bahasa UI     : Dwi-Bahasa (Bahasa Melayu & English)
-Tema UI       : Cyber Sapphire (Sleek Liquid Glass, Butang Kemas Sifar Teks Pecah, Kotak Kata Laluan Sederhana)
+Tema UI       : Cyber Sapphire (Sleek Liquid Glass, Tetapan 1-Baris Suis/Dropdown, Kotak Kata Laluan Sederhana)
 
 ------------------------------------------------------------
 0. PERATURAN TERAS SESI (DILARANG DIPADAM)
@@ -33,19 +33,17 @@ Tema UI       : Cyber Sapphire (Sleek Liquid Glass, Butang Kemas Sifar Teks Peca
 - Pemasa Auto-Lock (AKTIF FASA 3): ProcessLifecycleOwner (ON_STOP/ON_START) + SystemClock.elapsedRealtime() + ACTION_SCREEN_OFF receiver. Pilihan: Segera / 1 Min / 3 Min.
 - Kod QR Offline dalam RAM (AKTIF FASA 3): ZXing Core lokal dalam memori RAM (Bitmap dimusnahkan onDispose, tiada fail imej disimpan), FLAG_SECURE dipasang pada Window Dialog QR, latar putih bersih + corak hitam, auto-tutup 45 saat.
 - Backup Vault Berenkripsi .vault (AKTIF FASA 3): Eksport/Import melalui SAF (CreateDocument/OpenDocument) dalam format JSON berenkripsi AES-256-GCM + PBKDF2 (salt & IV baru), menyokong mod Gabung atau Ganti Semua.
-- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN FASA 4 & KEKAL FASA 5):
+- Semakan Sistem In-App Updater (Peraturan 8 - DISAHKAN FASA 4, 5 & KEKAL FASA 6):
   * Butang manual "Semak Kemaskini" + "Muat Turun" + "Pasang APK Tersimpan" terletak di kedudukan utama atas dalam SettingsScreen.kt (merujuk version.json dari GitHub MuzRC/Sifir).
   * ApkDownloadService.kt jalankan muat turun berterusan di Foreground Service (dataSync) bersama PARTIAL_WAKE_LOCK walaupun skrin dimatikan (screen off).
   * ApkInstaller.kt laksana auto-install satu kali (tryAutoInstallOnce) melalui FileProvider selepas muat turun selesai dan dilancarkan bersih tanpa menyebabkan aplikasi membeku (anti-freeze).
-- Rombakan UI Sleek Liquid Glass (FASA 5):
-  * Palet Deep Obsidian Sapphire (#050814 + ambient glow #0B1733), bingkai kaca nipis (GlassTopRim) & kilat halus moden (buang efek plastik tebal).
-  * Butang Zon Kecemasan kaca merah gelap pekat berbingkai neon merah (#F43F5E).
-  * Semua butang dwi/tri-lajur dikunci 1 baris (maxLines = 1, softWrap = false) dengan label ringkas supaya sifar teks pecah.
-  * Custom SleekSlider (trek bercahaya + kepala bulat berkilat) menggantikan slider Material 3 lama.
-  * Tab Penjana padat muat 1 skrin (4 butang A-Z/a-z/0-9/!@# dalam 1 baris + cip FlowRow), Vault empty state berpusat + GlossyFab, dan FlowRow dalam dialog Tambah Rekod Manual.
+- UI Sleek Liquid Glass & Tetapan 1-Baris (FASA 5 & 6):
+  * Palet Deep Obsidian Sapphire (#050814 + ambient glow #0B1733), bingkai kaca nipis (GlassTopRim) & kilat halus moden.
+  * Custom SleekSlider & GlossyFab serta GlossyDropdownBox bergaya kaca Cyber Sapphire.
+  * Tab Tetapan dipermudah kepada baris 1-lajur kemas (Label di kiri, Suis On/Off atau kotak Dropdown di hujung kanan) bagi Mod Biometrik, Auto-Kunci, Auto-Padam Clipboard, dan Bahasa.
 
 ------------------------------------------------------------
-2. STRUKTUR DIREKTORI SEMASA (FASA 5)
+2. STRUKTUR DIREKTORI SEMASA (FASA 6)
 ------------------------------------------------------------
 Sifir/
 ├── .github/
@@ -119,29 +117,24 @@ Sifir/
 - FASA 2 (BUILD HIJAU): Enjin Kriptografi Envelope AES-256-GCM, pangkalan data SQLite berenkripsi kekal, pengurusan sesi RAM & perlindungan brute-force, Biometrik Dwi-Mod Cap Jari & Muka, Skrin Kunci & Setup Master PIN, Tambah Manual (+) & Edit & Padam Vault.
 - FASA 3 (BUILD HIJAU): Pemasa Auto-Padam Clipboard + notifikasi kiraan undur, Pemasa Auto-Lock (ProcessLifecycleOwner + elapsedRealtime + ACTION_SCREEN_OFF), Kod QR Offline dalam RAM + FLAG_SECURE dialog, dan Eksport/Import fail sandaran .vault berenkripsi.
 - FASA 4 (BUILD HIJAU): Sistem In-App Updater manual (UpdateModels, UpdateManager, ApkDownloadService Foreground Service + WakeLock, ApkInstaller auto-install satu-kali anti-freeze, FileProvider).
-- FASA 5: Rombakan UI Sleek Liquid Glass Cyber Sapphire — buang efek plastik lama, baiki semua teks pecah dalam butang (maxLines=1 + label ringkas), ganti slider lama dengan custom SleekSlider bulat bercahaya, padatkan Tab Penjana supaya muat 1 skrin, kemaskan Tab Vault (empty state tengah, GlossyFab, FlowRow dalam dialog), dan perhalus FloatingGlassNavBar serta latar ambient glow.
+- FASA 5 (BUILD HIJAU): Rombakan UI Sleek Liquid Glass Cyber Sapphire — buang efek plastik lama, sifar teks pecah dalam butang, custom SleekSlider bulat bercahaya, Tab Penjana padat 1 skrin, GlossyFab, FlowRow dalam dialog, dan bar navigasi ramping.
+- FASA 6: Kemaskini susun atur Tab Tetapan kepada gaya 1-baris lapang (Label kiri + Suis On/Off atau GlossyDropdownBox kaca di hujung kanan) untuk Mod Biometrik, Auto-Kunci, Auto-Padam Clipboard, dan Bahasa. Kad In-App Updater kekal di kedudukan utama atas.
 
 [SEDANG DILAKSANAKAN]
-- Ujian binaan (compile) Fasa 5 di GitHub Actions & semakan visual UI baharu pada peranti.
+- Ujian binaan (compile) Fasa 6 di GitHub Actions & semakan susun atur 1-baris Tab Tetapan pada peranti.
 
 [DALAM PERANCANGAN]
-- Penyesuaian halus pasca-semakan visual (jika masih ada bahagian UI yang pengguna ingin laraskan).
+- Penyesuaian halus tambahan jika ada maklum balas selepas penggunaan harian.
 
 ------------------------------------------------------------
-4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 5)
+4. REKOD PERUBAHAN STRUKTUR FAIL (FASA 6)
 ------------------------------------------------------------
 [DITAMBAH]
 - Tiada
 
 [DIUBAH]
-- app/src/main/java/com/muzrc/sifir/ui/theme/Theme.kt
 - app/src/main/java/com/muzrc/sifir/ui/components/GlossyComponents.kt
-- app/src/main/java/com/muzrc/sifir/i18n/AppStrings.kt
-- app/src/main/java/com/muzrc/sifir/ui/screens/GeneratorScreen.kt
-- app/src/main/java/com/muzrc/sifir/ui/screens/VaultScreen.kt
 - app/src/main/java/com/muzrc/sifir/ui/screens/SettingsScreen.kt
-- app/src/main/java/com/muzrc/sifir/ui/screens/LockScreen.kt
-- app/src/main/java/com/muzrc/sifir/MainActivity.kt
 - handoff.txt
 
 [DIPADAM]

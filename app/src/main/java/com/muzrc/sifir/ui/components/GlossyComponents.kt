@@ -25,11 +25,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +70,7 @@ import com.muzrc.sifir.ui.theme.SapphireDangerDarkBottom
 import com.muzrc.sifir.ui.theme.SapphireDangerDarkTop
 import com.muzrc.sifir.ui.theme.SapphireDeep
 import com.muzrc.sifir.ui.theme.SapphireElectric
+import com.muzrc.sifir.ui.theme.SapphireSurface
 import com.muzrc.sifir.ui.theme.TextPrimary
 import com.muzrc.sifir.ui.theme.TextSecondary
 import kotlin.math.roundToInt
@@ -163,7 +170,6 @@ fun GlossyPrimaryButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Kilat kaca moden halus di pinggir atas sahaja (bukan plastik tebal)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -365,6 +371,98 @@ fun GlossyToggleButton(
 }
 
 @Composable
+fun <T> GlossyDropdownBox(
+    selectedLabel: String,
+    options: List<Pair<T, String>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val shape = RoundedCornerShape(12.dp)
+
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFF162544), Color(0xFF0C1528)))
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(listOf(GlassTopRim, SapphireBorderBright)),
+                    shape = shape
+                )
+                .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    expanded = true
+                }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = selectedLabel,
+                color = SapphireCyan,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = SapphireCyan,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier
+                .background(SapphireSurface)
+                .border(1.dp, SapphireBorderBright, RoundedCornerShape(10.dp))
+        ) {
+            options.forEach { (value, label) ->
+                val isSelected = value == selectedValue
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (isSelected) SapphireCyan else TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = SapphireCyan,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        expanded = false
+                        if (value != selectedValue) {
+                            onSelect(value)
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun GlossyFab(
     icon: ImageVector,
     contentDescription: String,
@@ -474,7 +572,6 @@ fun SleekSlider(
             val centerY = size.height / 2f
             val thumbX = pad + usableWidth * fraction
 
-            // Trek latar gelap
             drawRoundRect(
                 color = Color(0xFF17233B),
                 topLeft = Offset(pad, centerY - trackHeight / 2f),
@@ -482,7 +579,6 @@ fun SleekSlider(
                 cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
             )
 
-            // Trek aktif bercahaya Cyber Sapphire
             drawRoundRect(
                 brush = Brush.horizontalGradient(
                     colors = listOf(SapphireDeep, SapphireElectric, SapphireCyan),
@@ -494,14 +590,12 @@ fun SleekSlider(
                 cornerRadius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
             )
 
-            // Cahaya luar kepala bulat (glow)
             drawCircle(
                 color = Color(0x4438BDF8),
                 radius = thumbRadius + 5.dp.toPx(),
                 center = Offset(thumbX, centerY)
             )
 
-            // Kepala bulat berkilat
             drawCircle(
                 brush = Brush.verticalGradient(
                     colors = listOf(Color.White, SapphireCyan),
@@ -512,7 +606,6 @@ fun SleekSlider(
                 center = Offset(thumbX, centerY)
             )
 
-            // Titik tengah gelap elegan
             drawCircle(
                 color = SapphireDeep,
                 radius = 4.dp.toPx(),

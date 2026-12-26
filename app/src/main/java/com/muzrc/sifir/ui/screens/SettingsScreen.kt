@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,9 +45,9 @@ import com.muzrc.sifir.BuildConfig
 import com.muzrc.sifir.i18n.AppLanguage
 import com.muzrc.sifir.i18n.SifirStrings
 import com.muzrc.sifir.ui.components.FrostedGlassCard
+import com.muzrc.sifir.ui.components.GlossyDropdownBox
 import com.muzrc.sifir.ui.components.GlossyPrimaryButton
 import com.muzrc.sifir.ui.components.GlossySecondaryButton
-import com.muzrc.sifir.ui.components.GlossyToggleButton
 import com.muzrc.sifir.ui.theme.SapphireBorder
 import com.muzrc.sifir.ui.theme.SapphireCyan
 import com.muzrc.sifir.ui.theme.SapphireDanger
@@ -179,7 +180,7 @@ fun SettingsScreen(
             GlossyPrimaryButton(
                 text = if (isCheckingUpdate) strings.updaterChecking else strings.updaterCheckBtn,
                 icon = Icons.Rounded.Refresh,
-                height = 48.dp,
+                height = 46.dp,
                 onClick = { if (!isCheckingUpdate) onCheckUpdate() },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -189,7 +190,7 @@ fun SettingsScreen(
                 GlossyPrimaryButton(
                     text = "${strings.updaterDownloadBtn} v${availableRelease.latestVersion}",
                     icon = Icons.Rounded.Download,
-                    height = 48.dp,
+                    height = 46.dp,
                     onClick = { onDownloadUpdate(availableRelease) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -200,14 +201,14 @@ fun SettingsScreen(
                 GlossySecondaryButton(
                     text = strings.updaterInstallSavedBtn,
                     icon = Icons.Rounded.SystemUpdate,
-                    height = 46.dp,
+                    height = 44.dp,
                     onClick = onInstallSavedApk,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        // 2. Keselamatan & Biometrik
+        // 2. Keselamatan & Biometrik (Susunan 1 Baris Kemas: Label Kiri + Suis / Dropdown Kanan)
         FrostedGlassCard {
             Text(
                 text = strings.settingsSecurityTitle,
@@ -215,66 +216,32 @@ fun SettingsScreen(
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = strings.settingsBiometricLabel,
-                        color = TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = strings.settingsBiometricDesc,
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-                Switch(
-                    checked = biometricEnabled,
-                    onCheckedChange = onBiometricToggle,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = SapphireElectric,
-                        uncheckedThumbColor = TextSecondary,
-                        uncheckedTrackColor = Color(0xFF17233B)
-                    )
-                )
-            }
+            // Baris 1: Cap Jari & Muka (Suis)
+            SettingSwitchRow(
+                title = strings.settingsBiometricLabel,
+                subtitle = strings.settingsBiometricDesc,
+                checked = biometricEnabled,
+                onCheckedChange = onBiometricToggle
+            )
 
+            // Baris 2: Mod Biometrik (Dropdown)
             if (biometricEnabled) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = strings.settingsBioModeTitle,
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
+                val bioOptions = listOf(
+                    false to strings.settingsBioModeStrong,
+                    true to strings.settingsBioModeFast
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    GlossyToggleButton(
-                        label = strings.settingsBioModeStrong,
-                        checked = !biometricFastMode,
-                        onToggle = { onBiometricModeSelect(false) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    GlossyToggleButton(
-                        label = strings.settingsBioModeFast,
-                        checked = biometricFastMode,
-                        onToggle = { onBiometricModeSelect(true) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                SettingDropdownRow(
+                    title = strings.settingsBioModeTitle,
+                    selectedLabel = if (biometricFastMode) strings.settingsBioModeFast else strings.settingsBioModeStrong,
+                    options = bioOptions,
+                    selectedValue = biometricFastMode,
+                    onSelect = onBiometricModeSelect
+                )
                 if (biometricFastMode) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
                     Text(
                         text = strings.settingsBioModeFastNote,
                         color = SapphireWarning,
@@ -284,109 +251,51 @@ fun SettingsScreen(
                 }
             }
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = SapphireBorder
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
+
+            // Baris 3: Auto-Kunci (Dropdown)
+            val autoLockOptions = listOf(
+                0 to strings.autoLockImmediate,
+                60 to strings.autoLock1Min,
+                180 to strings.autoLock3Min
+            )
+            val autoLockLabel = autoLockOptions.firstOrNull { it.first == autoLockSeconds }?.second
+                ?: strings.autoLock1Min
+            SettingDropdownRow(
+                title = strings.settingsAutoLockTitle,
+                selectedLabel = autoLockLabel,
+                options = autoLockOptions,
+                selectedValue = autoLockSeconds,
+                onSelect = onAutoLockChange
             )
 
-            Text(
-                text = strings.settingsAutoLockTitle,
-                color = TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
+
+            // Baris 4: Auto-Padam Clipboard (Dropdown)
+            val clipOptions = listOf(
+                30 to strings.clipTimer30s,
+                60 to strings.clipTimer60s,
+                0 to strings.clipTimerOff
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                GlossyToggleButton(
-                    label = strings.autoLockImmediate,
-                    checked = autoLockSeconds == 0,
-                    onToggle = { onAutoLockChange(0) },
-                    modifier = Modifier.weight(1f)
-                )
-                GlossyToggleButton(
-                    label = strings.autoLock1Min,
-                    checked = autoLockSeconds == 60,
-                    onToggle = { onAutoLockChange(60) },
-                    modifier = Modifier.weight(1f)
-                )
-                GlossyToggleButton(
-                    label = strings.autoLock3Min,
-                    checked = autoLockSeconds == 180,
-                    onToggle = { onAutoLockChange(180) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = strings.settingsClipTimerTitle,
-                color = TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                GlossyToggleButton(
-                    label = strings.clipTimer30s,
-                    checked = clipboardClearSeconds == 30,
-                    onToggle = { onClipboardClearChange(30) },
-                    modifier = Modifier.weight(1f)
-                )
-                GlossyToggleButton(
-                    label = strings.clipTimer60s,
-                    checked = clipboardClearSeconds == 60,
-                    onToggle = { onClipboardClearChange(60) },
-                    modifier = Modifier.weight(1f)
-                )
-                GlossyToggleButton(
-                    label = strings.clipTimerOff,
-                    checked = clipboardClearSeconds == 0,
-                    onToggle = { onClipboardClearChange(0) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 12.dp),
-                color = SapphireBorder
+            val clipLabel = clipOptions.firstOrNull { it.first == clipboardClearSeconds }?.second
+                ?: strings.clipTimer30s
+            SettingDropdownRow(
+                title = strings.settingsClipTimerTitle,
+                selectedLabel = clipLabel,
+                options = clipOptions,
+                selectedValue = clipboardClearSeconds,
+                onSelect = onClipboardClearChange
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = strings.settingsScreenShield,
-                        color = TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = strings.settingsScreenShieldDesc,
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-                Switch(
-                    checked = flagSecureEnabled,
-                    onCheckedChange = onFlagSecureToggle,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = SapphireElectric,
-                        uncheckedThumbColor = TextSecondary,
-                        uncheckedTrackColor = Color(0xFF17233B)
-                    )
-                )
-            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = SapphireBorder)
+
+            // Baris 5: Halang Tangkap Layar (Suis)
+            SettingSwitchRow(
+                title = strings.settingsScreenShield,
+                subtitle = strings.settingsScreenShieldDesc,
+                checked = flagSecureEnabled,
+                onCheckedChange = onFlagSecureToggle
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -397,34 +306,48 @@ fun SettingsScreen(
                 GlossySecondaryButton(
                     text = strings.settingsChangeMasterBtn,
                     icon = Icons.Rounded.Key,
-                    height = 48.dp,
+                    height = 46.dp,
                     onClick = { showChangePinDialog = true },
                     modifier = Modifier.weight(1f)
                 )
                 GlossyPrimaryButton(
                     text = strings.settingsLockNowBtn,
                     icon = Icons.Rounded.Lock,
-                    height = 48.dp,
+                    height = 46.dp,
                     onClick = onLockNow,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // 3. Sandaran Vault (.vault)
+        // 3. Umum & Sandaran (.vault)
         FrostedGlassCard {
+            val langOptions = listOf(
+                AppLanguage.BM to "Melayu",
+                AppLanguage.EN to "English"
+            )
+            SettingDropdownRow(
+                title = strings.settingsLanguage,
+                selectedLabel = if (language == AppLanguage.BM) "Melayu" else "English",
+                options = langOptions,
+                selectedValue = language,
+                onSelect = onLanguageChange
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = SapphireBorder)
+
             Text(
                 text = strings.settingsBackupTitle,
-                color = SapphireCyan,
-                fontSize = 14.sp,
+                color = TextPrimary,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = strings.settingsBackupDesc,
                 color = TextSecondary,
                 fontSize = 12.sp,
-                lineHeight = 17.sp
+                lineHeight = 16.sp
             )
             Spacer(modifier = Modifier.height(10.dp))
             Row(
@@ -434,49 +357,21 @@ fun SettingsScreen(
                 GlossyPrimaryButton(
                     text = strings.btnExportVault,
                     icon = Icons.Rounded.Upload,
-                    height = 48.dp,
+                    height = 46.dp,
                     onClick = { showExportDialog = true },
                     modifier = Modifier.weight(1f)
                 )
                 GlossySecondaryButton(
                     text = strings.btnImportVault,
                     icon = Icons.Rounded.Download,
-                    height = 48.dp,
+                    height = 46.dp,
                     onClick = onRequestImportVault,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        // 4. Bahasa
-        FrostedGlassCard {
-            Text(
-                text = strings.settingsLanguage,
-                color = SapphireCyan,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                GlossyToggleButton(
-                    label = "Melayu",
-                    checked = language == AppLanguage.BM,
-                    onToggle = { onLanguageChange(AppLanguage.BM) },
-                    modifier = Modifier.weight(1f)
-                )
-                GlossyToggleButton(
-                    label = "English",
-                    checked = language == AppLanguage.EN,
-                    onToggle = { onLanguageChange(AppLanguage.EN) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        // 5. Zon Kecemasan (Kaca Merah Gelap Elegan)
+        // 4. Zon Kecemasan
         FrostedGlassCard(borderColor = Color(0x44F43F5E)) {
             Text(
                 text = strings.settingsDangerZone,
@@ -488,14 +383,14 @@ fun SettingsScreen(
             GlossyPrimaryButton(
                 text = strings.settingsWipeAllBtn,
                 icon = Icons.Rounded.Delete,
-                height = 48.dp,
+                height = 46.dp,
                 isDanger = true,
                 onClick = { showWipeDialog = true },
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
-        // 6. Tentang Sifir
+        // 5. Tentang Sifir
         FrostedGlassCard {
             Text(
                 text = strings.settingsRoadmapTitle,
@@ -684,6 +579,76 @@ fun SettingsScreen(
                     Text(strings.btnCancel, color = TextSecondary)
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = TextPrimary,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                color = TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 16.sp
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = SapphireElectric,
+                uncheckedThumbColor = TextSecondary,
+                uncheckedTrackColor = Color(0xFF17233B)
+            )
+        )
+    }
+}
+
+@Composable
+private fun <T> SettingDropdownRow(
+    title: String,
+    selectedLabel: String,
+    options: List<Pair<T, String>>,
+    selectedValue: T,
+    onSelect: (T) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            color = TextPrimary,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        GlossyDropdownBox(
+            selectedLabel = selectedLabel,
+            options = options,
+            selectedValue = selectedValue,
+            onSelect = onSelect
         )
     }
 }
